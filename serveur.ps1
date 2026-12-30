@@ -3,7 +3,6 @@
 # Les touches se modifient uniquement depuis ce PC.
 param([int]$Port = 8765, [switch]$SansEditeur)
 $ErrorActionPreference = 'Stop'
-if ($env:SDK_DEMARRAGE) { $SansEditeur = $true }
 $ici = Split-Path -Parent $MyInvocation.MyCommand.Path
 $utf8 = New-Object Text.UTF8Encoding $false
 
@@ -279,25 +278,13 @@ if ($cle -cnotmatch '^[a-z0-9]{8,}\z') {
 
 # ---------- Mesures et liste des applis, en arriere-plan ----------
 $app = [string](Get-Item (Join-Path $ici 'page.html')).LastWriteTimeUtc.Ticks
-$etat = [hashtable]::Synchronized(@{ cpu = $null; ram = $null; gpu = $null; disque = $null; apps = @(); pret = $false; media = $null; pochette = $null; pochetteType = ''; ips = @() })
+$etat = [hashtable]::Synchronized(@{ cpu = $null; ram = $null; gpu = $null; disque = $null; apps = @(); pret = $false; media = $null; pochette = $null; pochetteType = '' })
 $fond = [PowerShell]::Create()
 [void]$fond.AddScript({
     param($etat)
-    $tour = 0
     try { $etat.apps = @(Get-StartApps -ErrorAction Stop | Sort-Object Name | ForEach-Object { @{ nom = [string]$_.Name; id = [string]$_.AppID } }) } catch { }
     $etat.pret = $true
     while ($true) {
-        # Adresses et applis changent apres le demarrage du PC : on les relit de temps en temps
-        if ($tour % 10 -eq 0) {
-            try { $etat.ips = @(Get-NetIPConfiguration -ErrorAction Stop | Where-Object { $_.IPv4DefaultGateway } | ForEach-Object { $_.IPv4Address } | ForEach-Object { [string]$_.IPAddress }) } catch { }
-        }
-        $tour++
-        if ($tour % 60 -eq 0) {
-            try {
-                $neuves = @(Get-StartApps -ErrorAction Stop | Sort-Object Name | ForEach-Object { @{ nom = [string]$_.Name; id = [string]$_.AppID } })
-                if ($neuves.Count) { $etat.apps = $neuves }
-            } catch { }
-        }
         try { $etat.cpu = [int](Get-CimInstance Win32_PerfFormattedData_PerfOS_Processor -Filter "Name='_Total'" -ErrorAction Stop).PercentProcessorTime }
         catch { $etat.cpu = $null }
         try {
@@ -315,26 +302,6 @@ $fond = [PowerShell]::Create()
 }).AddArgument($etat)
 [void]$fond.BeginInvoke()
 
-# ---------- Lancement a l'ouverture de la session Windows ----------
-$fichierDemarrage = Join-Path $ici 'Demarrage.cmd'
-$dossierDemarrage = [Environment]::GetFolderPath('Startup')
-$raccourci = ''
-if ($dossierDemarrage) { $raccourci = Join-Path $dossierDemarrage 'Stream Deck iPad.lnk' }
-function Test-Demarrage { return [bool]($raccourci -and (Test-Path $raccourci)) }
-function Ecrire-Raccourci {
-    $l = (New-Object -ComObject WScript.Shell).CreateShortcut($raccourci)
-    $l.TargetPath = $fichierDemarrage; $l.WorkingDirectory = $ici; $l.WindowStyle = 7
-    $l.Description = 'Stream Deck iPad'
-    $l.Save()
-}
-function Regler-Demarrage([bool]$actif) {
-    if (-not $raccourci) { throw 'Le dossier Demarrage de Windows est introuvable.' }
-    if ($actif) {
-        [IO.File]::WriteAllText($fichierDemarrage, "@echo off`r`nset SDK_DEMARRAGE=1`r`ncall `"%~dp0Lancer.cmd`"`r`n", [Text.Encoding]::ASCII)
-        Ecrire-Raccourci
-    } elseif (Test-Path $raccourci) { Remove-Item $raccourci -Force }
-}
-
 # ---------- Mises a jour, telechargees depuis le depot GitHub du projet ----------
 $source = 'https://raw.githubusercontent.com/GHOUDANE-Sabri/streamdeck-ipad/main'
 $fichiersMaj = 'serveur.ps1', 'page.html', 'icones.js', 'qr.js', 'icone.png', 'touches-depart.json'
@@ -351,9 +318,7 @@ $chercheur = [PowerShell]::Create()
     Add-Type -AssemblyName System.Net.Http
     $w = New-Object Net.Http.HttpClient; $w.Timeout = [TimeSpan]::FromSeconds(30); $w.MaxResponseContentBufferSize = 5MB
     $sha = [Security.Cryptography.SHA256]::Create()
-    $essais = 0
     while ($true) {
-        $pause = 1800
         try {
             $brut = $w.GetByteArrayAsync("$source/version.json?t=$([DateTime]::UtcNow.Ticks)").Result
             $v = [Text.Encoding]::UTF8.GetString($brut) | ConvertFrom-Json
@@ -376,14 +341,8 @@ $chercheur = [PowerShell]::Create()
                 $maj.prete = $n
             }
             $maj.erreur = ''
-            $essais = 100
-        } catch {
-            $maj.erreur = $_.Exception.Message
-            # Au demarrage du PC, le Wi-Fi arrive parfois apres nous
-            $essais++
-            if ($essais -lt 10) { $pause = 15 }
-        }
-        Start-Sleep -Seconds $pause
+        } catch { $maj.erreur = $_.Exception.Message }
+        Start-Sleep -Seconds 1800
     }
 }).AddArgument($maj).AddArgument($source).AddArgument($fichiersMaj).AddArgument($numero).AddArgument($dossierNeuf).AddArgument($refusee)
 
@@ -498,7 +457,7 @@ function Traiter($client, [string]$premiere, [string]$corps) {
     if ($params -cnotmatch '[?&]k=([a-z0-9]+)(&|\z)' -or $Matches[1] -cne $cle) {
         Repondre $client '403 Forbidden' 'text/plain' 'Adresse incomplete ou ancienne : scanne le code affiche sur le PC.'; return
     }
-    if ('GET /editer', 'GET /infos', 'POST /config', 'GET /deezer/lien', 'POST /demarrage' -ccontains $route) {
+    if ('GET /editer', 'GET /infos', 'POST /config', 'GET /deezer/lien' -ccontains $route) {
         if (-not [Net.IPAddress]::IsLoopback($client.Client.RemoteEndPoint.Address)) {
             Repondre $client '403 Forbidden' 'text/plain' 'Les touches se modifient seulement depuis le PC.'; return
         }
@@ -513,12 +472,7 @@ function Traiter($client, [string]$premiere, [string]$corps) {
         'GET /infos'  {
             $sorties = @()
             try { $sorties = @([Sdk.Audio]::Lister() | ForEach-Object { @{ id = $_.Id; nom = $_.Nom } }) } catch { }
-            Repondre $client '200 OK' 'application/json' (ConvertTo-Json -Compress -Depth 4 -InputObject @{ apps = @($etat.apps); adresses = @($etat.ips | Where-Object { $_ } | ForEach-Object { "http://${_}:$Port/?k=$cle" }); demarrage = (Test-Demarrage); sorties = @($sorties); pret = $etat.pret }); return
-        }
-        'POST /demarrage' {
-            try { Regler-Demarrage ((Lire-Param $params 'actif') -eq '1'); Repondre $client '200 OK' 'text/plain' 'ok' }
-            catch { Repondre $client '500 Internal Server Error' 'text/plain' "Reglage impossible : $($_.Exception.Message)" }
-            return
+            Repondre $client '200 OK' 'application/json' (ConvertTo-Json -Compress -Depth 4 -InputObject @{ apps = @($etat.apps); adresses = @($adresses); sorties = @($sorties); pret = $etat.pret }); return
         }
         'POST /maj' {
             try { Installer-Maj; Repondre $client '200 OK' 'text/plain' 'ok' }
@@ -589,24 +543,16 @@ function Traiter($client, [string]$premiere, [string]$corps) {
 }
 
 $ecoute = New-Object Net.Sockets.TcpListener ([Net.IPAddress]::Any), $Port
-$editeur = "http://127.0.0.1:$Port/editer?k=$cle"
-try { $ecoute.Start() } catch {
-    Write-Host "  Le Stream Deck tourne deja dans une autre fenetre (port $Port)."
-    if (-not $SansEditeur -and -not (Test-Path $temoin)) { Write-Host '  Sa page de reglage va s''ouvrir.'; try { Start-Process $editeur } catch { } }
-    exit 1
-}
+try { $ecoute.Start() } catch { Write-Host "Le port $Port est deja pris. Ferme l'autre fenetre du Stream Deck ou du tableau de bord, puis relance."; exit 1 }
 
 # Le serveur ecoute : une mise a jour qui arrive ici a bien demarre
 if (Test-Path $temoin) { Remove-Item $temoin -Force; Write-Host "  Mise a jour installee : version $numero." }
 [void]$chercheur.BeginInvoke()
-# Active une seule fois ; ensuite, la case de la page de reglage decide
-$dejaRegle = Join-Path $ici 'demarrage-regle'
-try {
-    if (-not (Test-Path $dejaRegle)) { Regler-Demarrage $true; [IO.File]::WriteAllText($dejaRegle, '1'); Write-Host '  Le Stream Deck se lancera avec Windows.' }
-    elseif (Test-Demarrage) { Regler-Demarrage $true }
-} catch { Write-Host "  Lancement automatique non regle : $($_.Exception.Message)" }
 $arrivee = [DateTime]::UtcNow
 
+$adresses = @()
+try { $adresses = @(Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway } | ForEach-Object { $_.IPv4Address } | ForEach-Object { "http://$($_.IPAddress):$Port/?k=$cle" }) } catch { }
+$editeur = "http://127.0.0.1:$Port/editer?k=$cle"
 Write-Host ''
 Write-Host '  Le Stream Deck tourne. Pour le regler ou connecter l''iPad, ouvre sur ce PC :'
 Write-Host "     $editeur" -ForegroundColor Green
@@ -622,7 +568,7 @@ $script:differe = $null
 try {
     while (-not $script:relancer) {
         # Une mise a jour trouvee juste apres le lancement s'installe seule. Plus tard, un bouton le propose.
-        if ($maj.prete -and ([DateTime]::UtcNow - $arrivee).TotalSeconds -lt 180) { try { Installer-Maj } catch { $maj.prete = 0; Write-Host "  Mise a jour impossible : $($_.Exception.Message)" } }
+        if ($maj.prete -and ([DateTime]::UtcNow - $arrivee).TotalSeconds -lt 60) { try { Installer-Maj } catch { $maj.prete = 0; Write-Host "  Mise a jour impossible : $($_.Exception.Message)" } }
         while ($ecoute.Pending()) {
             $c = $ecoute.AcceptTcpClient(); $c.SendTimeout = 2000; $c.NoDelay = $true
             if ($attente.Count -ge 50) { $c.Close(); continue }

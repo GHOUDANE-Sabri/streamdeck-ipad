@@ -491,11 +491,6 @@ section { margin-bottom: 26px; }
     }
     p.append(z);
     reglerDeezer(p);
-    var auto = el('input', { type: 'checkbox', checked: !!infos.demarrage, onchange: function () {
-      appel('POST', '/demarrage?actif=' + (auto.checked ? 1 : 0)).then(function () { infos.demarrage = auto.checked; message('Enregistré'); }, function (e) { auto.checked = !auto.checked; dire(e); });
-    } });
-    auto.style.cssText = 'display:inline;width:auto;height:auto;margin:0 8px 0 0';
-    p.append(el('section', {}, [el('h2', { textContent: 'Démarrage' }), el('label', {}, [auto, 'Lancer le Stream Deck avec Windows'])]));
     p.append(el('p', { className: 'aide', textContent: 'Version ' + numero }));
   }
 
