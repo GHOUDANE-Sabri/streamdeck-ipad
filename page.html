@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Stream Deck</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Stream Deck">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="apple-touch-icon" href="/icone.png">
+<style>
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; background: #101317; color: #eef1f5; font: 16px "Helvetica Neue", "Segoe UI", Helvetica, Arial, sans-serif; overflow: hidden; overscroll-behavior: none; }
+button, input, select { font: inherit; color: inherit; }
+#tout { position: fixed; top: 0; right: 0; bottom: 0; left: 0; display: flex; }
+#deck { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 14px 18px; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#haut { display: flex; align-items: baseline; gap: 24px; height: 40px; color: #98a2b0; white-space: nowrap; }
+#heure { color: #eef1f5; font-size: 28px; font-weight: 300; }
+#etat { margin-left: auto; flex: 0 1 auto; min-width: 0; text-align: right; overflow: hidden; text-overflow: ellipsis; }
+#mini { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; border: 0; padding: 6px 0; background: none; color: #cdb8fa; }
+[hidden] { display: none !important; }
+#mesures b { color: #eef1f5; font-weight: 500; margin-right: 14px; }
+#grille { flex: 1; min-height: 0; display: grid; gap: 14px; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); }
+.touche { --c: #8fa3bd; min-width: 0; min-height: 0; border: 0; border-radius: 18px; padding: 8px; background: #1e242c; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; touch-action: none; transition: transform .08s, background .25s; }
+.touche svg { width: 46%; max-width: 68px; height: auto; color: var(--c); flex: none; pointer-events: none; }
+.touche span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; font-weight: 500; pointer-events: none; }
+.touche.appui { transform: scale(.94); background: var(--c); transition: none; }
+.touche.appui svg, .touche.appui span { color: #101317; }
+.touche.rate { background: #8c3a2c; }
+.touche.vide { background: #161a20; }
+#pages { display: flex; justify-content: center; gap: 10px; padding-top: 14px; }
+#pages button { border: 0; border-radius: 12px; background: none; color: #98a2b0; height: 44px; padding: 0 22px; touch-action: manipulation; }
+#pages button.maj { background: #5ec4b3; color: #101317; font-weight: 600; }
+#pages button.active { background: #2a323d; color: #eef1f5; }
+#musique { flex: 1; min-height: 0; display: grid; gap: 22px; grid-template-columns: minmax(0, 38fr) minmax(0, 62fr); }
+#encours { min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 10px; text-align: center; }
+#pochette { width: min(100%, 44vh); aspect-ratio: 1; margin: 0 auto 6px; border-radius: 14px; background: #1e242c center / cover no-repeat; color: #4a5566; display: flex; align-items: center; justify-content: center; }
+#pochette svg { width: 34%; }
+#titre { font-size: 22px; font-weight: 600; line-height: 1.25; max-height: 2.5em; overflow: hidden; }
+#artiste { color: #98a2b0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 1.3em; }
+#temps { display: flex; align-items: center; gap: 10px; color: #98a2b0; font-size: 13px; }
+#jauge { flex: 1; height: 5px; border-radius: 3px; background: #2a323d; overflow: hidden; }
+#jauge div { height: 100%; width: 0; background: #b493f5; }
+.cmds { display: flex; justify-content: center; align-items: center; gap: 12px; }
+.cmds button { width: 58px; height: 58px; padding: 16px; border: 0; border-radius: 50%; background: #1e242c; touch-action: manipulation; }
+.cmds button.grand { width: 72px; height: 72px; padding: 21px; background: #b493f5; color: #101317; }
+.cmds button:active { opacity: .6; }
+.cmds svg { display: block; width: 100%; height: 100%; pointer-events: none; }
+#biblio { min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+#recherche { display: flex; gap: 10px; margin: 0; }
+#recherche input { flex: 1; min-width: 0; height: 48px; padding: 0 16px; border: 1px solid #3a4452; border-radius: 12px; background: #181d24; font-size: 18px; -webkit-appearance: none; -webkit-user-select: text; user-select: text; }
+#recherche button, #onglets button, #tete button { border: 0; border-radius: 12px; background: #2a323d; height: 48px; padding: 0 18px; touch-action: manipulation; }
+#onglets { display: flex; gap: 8px; }
+#onglets button { height: 42px; padding: 0 16px; background: none; color: #98a2b0; }
+#onglets button.active { background: #2a323d; color: #eef1f5; }
+#tete { display: flex; align-items: center; gap: 12px; }
+#tete b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#tete .tout { background: #b493f5; color: #101317; font-weight: 600; }
+#liste { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.ligne { width: 100%; display: flex; align-items: center; gap: 14px; padding: 8px; border: 0; border-radius: 10px; background: none; text-align: left; touch-action: pan-y; }
+.ligne:active { background: #1e242c; }
+.ligne img, .ligne .sansimage { width: 52px; height: 52px; border-radius: 7px; flex: none; background: #1e242c; }
+.ligne div { min-width: 0; flex: 1; }
+.ligne p { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ligne p + p { color: #98a2b0; font-size: 14px; margin-top: 3px; }
+.ligne > svg { width: 22px; height: 22px; color: #98a2b0; flex: none; }
+.vide-liste { color: #98a2b0; padding: 24px 8px; line-height: 1.5; }
+@media (orientation: portrait) {
+  #musique { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  #encours { display: grid; grid-template-columns: 200px minmax(0, 1fr); column-gap: 20px; text-align: left; align-content: center; }
+  #pochette { width: 200px; margin: 0; grid-row: 1 / 6; }
+  .cmds { justify-content: flex-start; }
+  .ipad #grille { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(5, minmax(0, 1fr)); }
+}
+#panneau { display: none; width: 360px; overflow-y: auto; padding: 22px; background: #181d24; }
+.edition #panneau { display: block; }
+.edition .touche { cursor: pointer; }
+.edition .touche.choisie { outline: 3px solid #eef1f5; }
+.edition .touche.cible { outline: 3px dashed #98a2b0; }
+h2 { font-size: 19px; font-weight: 600; margin: 0 0 14px; }
+label { display: block; margin: 0 0 14px; color: #98a2b0; font-size: 14px; }
+label > input, label > select { display: block; width: 100%; margin-top: 6px; height: 40px; padding: 0 10px; border: 1px solid #3a4452; border-radius: 8px; background: #101317; color: #eef1f5; font-size: 16px; }
+.choix { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 16px; }
+.choix button { width: 40px; height: 40px; padding: 8px; border: 2px solid transparent; border-radius: 8px; background: #252c36; }
+.choix button.active { border-color: #eef1f5; }
+.choix svg { width: 100%; height: 100%; display: block; }
+.modifs { display: flex; gap: 14px; margin-bottom: 14px; }
+.modifs label { margin: 0; color: #eef1f5; }
+.bouton { height: 40px; border: 0; border-radius: 8px; padding: 0 16px; background: #2f3947; cursor: pointer; margin: 0 8px 8px 0; }
+.danger { background: #5b2d26; }
+section { margin-bottom: 26px; }
+#qr { width: 190px; background: #fff; padding: 10px; border-radius: 10px; }
+#qr svg { display: block; width: 100%; height: auto; }
+.aide { color: #98a2b0; font-size: 14px; line-height: 1.45; margin: 0 0 12px; overflow-wrap: anywhere; }
+:focus-visible { outline: 2px solid #8fc7ff; outline-offset: 2px; }
+</style>
+</head>
+<body>
+<div id="tout">
+  <main id="deck">
+    <div id="haut"><div id="heure"></div><div id="mesures"></div><button id="mini" hidden></button><div id="etat"></div></div>
+    <div id="grille"></div>
+    <div id="musique" hidden>
+      <div id="encours">
+        <div id="pochette"></div>
+        <div id="titre"></div>
+        <div id="artiste"></div>
+        <div id="temps"><span id="passe"></span><div id="jauge"><div></div></div><span id="total"></span></div>
+        <div class="cmds" id="cmds"></div>
+      </div>
+      <div id="biblio">
+        <form id="recherche" action="#"><input id="q" type="search" placeholder="Titre, artiste, album…" aria-label="Rechercher sur Deezer" autocomplete="off" autocorrect="off"><button>Rechercher</button></form>
+        <div id="onglets"></div>
+        <div id="tete" hidden></div>
+        <div id="liste"></div>
+      </div>
+    </div>
+    <div id="pages"></div>
+  </main>
+  <aside id="panneau"></aside>
+</div>
+<script src="/icones.js"></script>
+<script>
+(function () {
+  'use strict';
+  var edition = location.pathname === '/editer';
+  document.body.className = edition ? 'edition' : 'ipad';
+  var cle = (/[?&]k=([a-z0-9]+)/.exec(location.search) || [])[1] || '';
+  var config = null, version = null, page = 0, choisi = -1, app = null, majPrete = 0, numero = 0, infos = { apps: [], adresses: [], sorties: [] };
+  var COULEURS = ['#8fa3bd', '#5ec4b3', '#6fa8ff', '#b493f5', '#f08fb8', '#f07a6a', '#f0a860', '#a5cf6b'];
+  var COMMANDES = [['deezer', 'Ouvrir Deezer', 'music'], ['vscode', 'Ouvrir VS Code', 'code-xml'], ['lecture', 'Lecture / pause', 'play'],
+    ['precedent', 'Titre précédent', 'skip-back'], ['suivant', 'Titre suivant', 'skip-forward'], ['muet', 'Couper le son', 'volume-x'],
+    ['son-moins', 'Baisser le son', 'volume-1'], ['son-plus', 'Monter le son', 'volume-2'], ['audio-suivant', 'Sortie audio suivante', 'headphones'], ['explorateur', 'Mes fichiers', 'folder'],
+    ['bureau', 'Afficher le bureau', 'monitor'], ['capture', 'Capture d’écran', 'camera'], ['taches', 'Gestionnaire des tâches', 'activity'],
+    ['verrouiller', 'Verrouiller le PC', 'lock']];
+  var TOUCHES = 'A B C D E F G H I J K L M N O P Q R S T U V W X Y Z 0 1 2 3 4 5 6 7 8 9 F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 Entrée Échap Espace Tab Retour Suppr Haut Bas Gauche Droite Début Fin PagePréc PageSuiv'.split(' ');
+  var CODES = { 'Entrée': 'enter', 'Échap': 'esc', 'Espace': 'space', 'Tab': 'tab', 'Retour': 'backspace', 'Suppr': 'delete', 'Haut': 'up', 'Bas': 'down', 'Gauche': 'left', 'Droite': 'right', 'Début': 'home', 'Fin': 'end', 'PagePréc': 'pageup', 'PageSuiv': 'pagedown' };
+
+  function $(id) { return document.getElementById(id); }
+  function el(nom, props, enfants) {
+    var e = document.createElement(nom);
+    Object.keys(props || {}).forEach(function (k) { e[k] = props[k]; });
+    (enfants || []).forEach(function (x) { e.append(x); });
+    return e;
+  }
+  function icone(nom) {
+    var g = document.createElement('div');
+    g.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">' + (Object.prototype.hasOwnProperty.call(ICONES, nom) ? ICONES[nom] : ICONES.zap) + '</svg>';
+    return g.firstChild;
+  }
+  function message(t, erreur) {
+    $('etat').textContent = t;
+    $('etat').style.color = erreur ? '#f0a07a' : '#5ec4b3';
+    clearTimeout(message.t);
+    message.t = setTimeout(function () { $('etat').textContent = ''; }, 4000);
+  }
+  function appel(methode, chemin, corps) {
+    var c = new AbortController(), t = setTimeout(function () { c.abort(); }, 10000);
+    return fetch(chemin + (chemin.indexOf('?') < 0 ? '?' : '&') + 'k=' + cle, { method: methode, body: corps, cache: 'no-store', signal: c.signal }).then(function (r) {
+      return r.text().then(function (x) { if (!r.ok) { var e = new Error(x); e.serveur = true; throw e; } return x; });
+    }).finally(function () { clearTimeout(t); });
+  }
+  function dire(e) { message(e.serveur ? e.message : 'PC injoignable, nouvel essai…', true); }
+
+  /* ---------- Affichage ---------- */
+  function dessiner() {
+    if (!config) { return; }
+    if (page >= config.pages.length) { page = config.pages.length - 1; }
+    var g = $('grille'); g.textContent = '';
+    for (var i = 0; i < 15; i++) { g.append(tuile(config.pages[page].boutons[i], i)); }
+    var p = $('pages'); p.textContent = '';
+    if (majPrete) { p.append(el('button', { className: 'maj', textContent: 'Mettre à jour', onclick: installer })); }
+    {
+      config.pages.forEach(function (pg, n) {
+        p.append(el('button', { textContent: pg.nom, className: n === page && !musique ? 'active' : '', onclick: function () { page = n; voirMusique(false); choisi = -1; dessiner(); panneau(); } }));
+      });
+    }
+    if (!edition) { p.append(el('button', { textContent: 'Musique', className: musique ? 'active' : '', onclick: function () { voirMusique(true); dessiner(); } })); }
+    if (edition && config.pages.length < 8) {
+      p.append(el('button', { textContent: '+ Page', onclick: function () {
+        config.pages.push({ nom: 'Page ' + (config.pages.length + 1), boutons: Array(15).fill(null) });
+        page = config.pages.length - 1; choisi = -1; enregistrer(); dessiner(); panneau();
+      } }));
+    }
+  }
+  function installer() {
+    message('Mise à jour en cours…');
+    appel('POST', '/maj').catch(dire);
+  }
+  function tuile(b, i) {
+    var t = el('button', { className: 'touche' + (b ? '' : ' vide') });
+    if (b) { t.style.setProperty('--c', b.couleur); t.append(icone(b.icone), el('span', { textContent: b.nom })); }
+    if (edition) { modifier(t, b, i); }
+    else if (b) { appuyer(t, b); } else { t.disabled = true; }
+    return t;
+  }
+  function appuyer(t, b) {
+    var attente = null, tenu = false, repete = b.type === 'commande' && /^son-/.test(b.valeur);
+    function envoyer() {
+      return appel('POST', '/action/' + b.id).then(function (x) { if (x !== 'ok') { message(x); } }).catch(function (e) {
+        tenu = false; dire(e); t.classList.add('rate'); setTimeout(function () { t.classList.remove('rate'); }, 500);
+      });
+    }
+    function boucle() { if (tenu) { envoyer().then(function () { attente = setTimeout(boucle, 90); }); } }
+    function lacher() { tenu = false; clearTimeout(attente); setTimeout(function () { t.classList.remove('appui'); }, 90); }
+    t.addEventListener('pointerdown', function (e) {
+      if (e.button) { return; }
+      tenu = true; t.classList.add('appui'); envoyer();
+      if (repete) { attente = setTimeout(boucle, 400); }
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (n) { t.addEventListener(n, lacher); });
+    t.addEventListener('click', function (e) { if (e.detail === 0) { envoyer(); } });
+    t.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  }
+
+  /* ---------- Musique ---------- */
+  var musique = false, media = null, mediaLu = 0, attendu = null, onglet = 'miennes', demande = 0, bibli = false;
+  function voirMusique(oui) {
+    musique = oui; $('musique').hidden = !oui; $('grille').hidden = oui;
+    if (oui) { afficherMedia(); if (!bibli) { bibli = true; choisirOnglet('miennes'); } }
+  }
+  function mmss(s) { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
+  function position() { return media ? Math.min(media.duree, media.position + (media.joue ? (Date.now() - mediaLu) / 1000 : 0)) : 0; }
+  function avancer() {
+    var d = media ? media.duree : 0;
+    $('temps').style.visibility = d > 0 ? 'visible' : 'hidden';
+    if (d > 0) { $('passe').textContent = mmss(position()); $('total').textContent = mmss(d); $('jauge').firstChild.style.width = 100 * position() / d + '%'; }
+  }
+  function afficherMedia() {
+    var m = media || {}, mini = $('mini');
+    mini.hidden = edition || musique || !m.titre;
+    mini.textContent = m.titre ? '♪ ' + m.titre + (m.artiste ? ' · ' + m.artiste : '') : '';
+    $('titre').textContent = m.titre || 'Aucune musique en cours';
+    $('artiste').textContent = m.artiste || '';
+    var p = $('pochette'), v = m.image || '';
+    if (p.dataset.v !== v || !p.dataset.fait) {
+      p.dataset.v = v; p.dataset.fait = '1'; p.textContent = '';
+      p.style.backgroundImage = v ? 'url("/pochette?k=' + cle + '&v=' + v + '")' : '';
+      if (!v) { p.append(icone('music')); }
+    }
+    var j = $('lecture');
+    if (j && j.dataset.joue !== String(!!m.joue)) {
+      j.dataset.joue = String(!!m.joue); j.textContent = ''; j.append(icone(m.joue ? 'pause' : 'play')); j.setAttribute('aria-label', m.joue ? 'Pause' : 'Lecture');
+    }
+    avancer();
+  }
+  function commandesMusique() {
+    [['son-moins', 'volume-1', 'Baisser le son'], ['precedent', 'skip-back', 'Titre précédent'], ['lecture', 'play', 'Lecture'], ['suivant', 'skip-forward', 'Titre suivant'], ['son-plus', 'volume-2', 'Monter le son']].forEach(function (c) {
+      var b = el('button', { onclick: function () { appel('POST', '/media/' + c[0]).catch(dire); } }, [icone(c[1])]);
+      b.setAttribute('aria-label', c[2]);
+      if (c[0] === 'lecture') { b.id = 'lecture'; b.className = 'grand'; }
+      $('cmds').append(b);
+    });
+  }
+  function jouer(genre, id, nom) {
+    attendu = { nom: nom, avant: media && media.titre, fin: Date.now() + 15000 };
+    message('Lancement de « ' + nom + ' »…');
+    appel('POST', '/deezer/jouer?genre=' + genre + '&id=' + id).catch(function (e) { attendu = null; dire(e); });
+  }
+  function verifierLecture() {
+    if (!attendu) { return; }
+    if (media && media.joue && (media.titre !== attendu.avant || media.titre === attendu.nom)) { attendu = null; message('C’est parti'); }
+    else if (Date.now() > attendu.fin) { attendu = null; message('Deezer s’est ouvert, mais la lecture n’a pas démarré.', true); }
+  }
+  function lireDeezer(chemin, suite) {
+    var n = ++demande, l = $('liste');
+    l.textContent = ''; l.append(el('div', { className: 'vide-liste', textContent: 'Chargement…' }));
+    appel('GET', chemin).then(function (x) {
+      if (n !== demande) { return; }
+      var r = JSON.parse(x);
+      if (r.error) { throw Object.assign(new Error('Deezer refuse cette demande : ' + (r.error.message || 'erreur inconnue')), { serveur: true }); }
+      l.textContent = ''; l.scrollTop = 0; suite(r.data || []);
+    }).catch(function (e) {
+      if (n !== demande) { return; }
+      l.textContent = ''; vide(e.serveur ? e.message : 'PC injoignable, réessaie.');
+    });
+  }
+  function vide(t) { $('liste').append(el('div', { className: 'vide-liste', textContent: t })); }
+  function ligne(image, titre, detail, symbole, action) {
+    var i = /^https:\/\//.test(image || '') ? el('img', { src: image, alt: '', loading: 'lazy' }) : el('div', { className: 'sansimage' });
+    if (i.className) { i.style.flex = 'none'; }
+    $('liste').append(el('button', { className: 'ligne', onclick: action }, [i, el('div', {}, [el('p', { textContent: titre }), el('p', { textContent: detail })]), icone(symbole)]));
+  }
+  function titres(liste, image) {
+    liste.forEach(function (t) {
+      var a = t.album || {};
+      ligne(a.cover_small || a.cover_medium || image, t.title, [(t.artist || {}).name, a.title].filter(Boolean).join(' · '), 'play', function () { jouer('track', t.id, t.title); });
+    });
+  }
+  function groupe(genre, g) {
+    var img = g.picture_medium || g.cover_medium || '';
+    var detail = genre === 'album' ? (g.artist || {}).name : [g.nb_tracks ? g.nb_tracks + ' titres' : '', (g.user || {}).name].filter(Boolean).join(' · ');
+    ligne(img, g.title, detail || '', 'layers', function () { ouvrirGroupe(genre, g.id, g.title, img); });
+  }
+  function ouvrirGroupe(genre, id, nom, img) {
+    var t = $('tete'); t.textContent = ''; t.hidden = false; $('onglets').hidden = true;
+    t.append(el('button', { textContent: 'Retour', onclick: function () { choisirOnglet(onglet); } }), el('b', { textContent: nom }),
+      el('button', { className: 'tout', textContent: 'Tout lire', onclick: function () { jouer(genre, id, nom); } }));
+    lireDeezer('/deezer/contenu?genre=' + genre + '&id=' + id, function (d) {
+      if (d.length) { titres(d, img); } else { vide('Deezer ne montre pas les titres de cette liste. « Tout lire » peut quand même la lancer.'); }
+    });
+  }
+  function choisirOnglet(o) {
+    onglet = o; $('tete').hidden = true; $('onglets').hidden = false;
+    var z = $('onglets'); z.textContent = '';
+    [['miennes', 'Mes playlists'], ['track', 'Titres'], ['album', 'Albums'], ['playlist', 'Playlists']].forEach(function (x) {
+      z.append(el('button', { textContent: x[1], className: x[0] === o ? 'active' : '', onclick: function () { choisirOnglet(x[0]); } }));
+    });
+    if (o === 'miennes') {
+      var dz = (config && config.deezer) || {}, favoris = dz.favoris || [];
+      lireDeezer('/deezer/playlists', function (d) {
+        favoris.forEach(function (f) { groupe(f.type, { id: f.id, title: f.nom }); });
+        d.forEach(function (g) { if (!favoris.some(function (f) { return f.id === String(g.id); })) { groupe('playlist', g); } });
+        if (!d.length && !favoris.length) {
+          vide(dz.profil ? 'Aucune playlist publique sur ce profil Deezer.' : 'Pour voir tes playlists ici, ajoute ton profil Deezer dans la page de réglage, sur le PC.');
+        }
+      });
+      return;
+    }
+    var q = $('q').value.trim();
+    if (!q) { demande++; $('liste').textContent = ''; vide('Écris ce que tu cherches, puis touche Rechercher.'); return; }
+    lireDeezer('/deezer/recherche?genre=' + o + '&q=' + encodeURIComponent(q), function (d) {
+      if (!d.length) { vide('Aucun résultat pour « ' + q + ' ».'); }
+      if (o === 'track') { titres(d); } else { d.forEach(function (g) { groupe(o, g); }); }
+    });
+  }
+  function preparerMusique() {
+    commandesMusique(); afficherMedia();
+    $('mini').onclick = function () { voirMusique(true); dessiner(); };
+    $('recherche').onsubmit = function (e) { e.preventDefault(); $('q').blur(); choisirOnglet(onglet === 'miennes' ? 'track' : onglet); };
+    $('q').onblur = function () { setTimeout(function () { window.scrollTo(0, 0); }, 50); };
+    setInterval(avancer, 500);
+  }
+
+  /* ---------- Éditeur, sur le PC seulement ---------- */
+  function modifier(t, b, i) {
+    if (i === choisi) { t.classList.add('choisie'); }
+    t.setAttribute('aria-label', b ? b.nom : 'Touche vide ' + (i + 1));
+    t.onclick = function () { choisi = i; dessiner(); panneau(); };
+    t.draggable = !!b;
+    t.ondragstart = function (e) { e.dataTransfer.setData('text/plain', String(i)); };
+    t.ondragover = function (e) { e.preventDefault(); t.classList.add('cible'); };
+    t.ondragleave = function () { t.classList.remove('cible'); };
+    t.ondrop = function (e) {
+      e.preventDefault();
+      var d = parseInt(e.dataTransfer.getData('text/plain'), 10), l = config.pages[page].boutons;
+      if (!(d >= 0 && d < 15)) { return; }
+      var x = l[d]; l[d] = l[i]; l[i] = x; choisi = i;
+      enregistrer(); dessiner(); panneau();
+    };
+  }
+  function enregistrer() {
+    clearTimeout(enregistrer.t);
+    enregistrer.t = setTimeout(function () {
+      appel('POST', '/config', JSON.stringify(config)).then(function (v) { version = v; message('Enregistré'); }, dire);
+    }, 400);
+  }
+  function champ(titre, c) { return el('label', {}, [titre, c]); }
+  function liste(options, valeur, change) {
+    var s = el('select', { onchange: function () { change(s.value); } });
+    options.forEach(function (o) { s.append(el('option', { value: o[0], textContent: o[1] })); });
+    s.value = valeur; return s;
+  }
+  function maj() { enregistrer(); dessiner(); }
+  function panneau() {
+    if (!edition) { return; }
+    var p = $('panneau'); p.textContent = '';
+    if (choisi < 0) { accueil(p); return; }
+    var l = config.pages[page].boutons, b = l[choisi];
+    if (!b) {
+      p.append(el('h2', { textContent: 'Touche vide' }), el('button', { className: 'bouton', textContent: 'Ajouter une touche', onclick: function () {
+        l[choisi] = { id: Array.from(crypto.getRandomValues(new Uint8Array(6)), function (n) { return ('0' + n.toString(16)).slice(-2); }).join(''), nom: 'Lecture', icone: 'play', couleur: COULEURS[0], type: 'commande', valeur: 'lecture' };
+        maj(); panneau();
+      } }));
+      return;
+    }
+    p.append(el('h2', { textContent: 'Modifier la touche' }));
+    var nom = el('input', { value: b.nom, maxLength: 40, oninput: function () { b.nom = nom.value; maj(); } });
+    p.append(champ('Nom', nom));
+    p.append(champ('Action', liste([['commande', 'Commande du PC'], ['app', 'Ouvrir une application'], ['site', 'Ouvrir un site'], ['raccourci', 'Raccourci clavier'], ['audio', 'Choisir une sortie audio précise']], b.type, function (v) {
+      if (v === 'audio' && !infos.sorties.length) { message('Aucune sortie audio trouvée sur ce PC.', true); panneau(); return; }
+      b.type = v;
+      if (v === 'commande') { b.valeur = 'lecture'; b.nom = 'Lecture'; b.icone = 'play'; }
+      if (v === 'app') { b.valeur = infos.apps.length ? infos.apps[0].id : ''; b.nom = infos.apps.length ? infos.apps[0].nom : 'Application'; }
+      if (v === 'site') { b.valeur = 'https://www.youtube.com/'; b.nom = 'YouTube'; b.icone = 'globe'; }
+      if (v === 'raccourci') { b.valeur = 'ctrl+c'; b.nom = 'Copier'; b.icone = 'copy'; }
+      if (v === 'audio') { b.valeur = infos.sorties[0].id; b.nom = infos.sorties[0].nom.slice(0, 40); b.icone = 'headphones'; }
+      maj(); panneau();
+    })));
+    if (b.type === 'commande') {
+      p.append(champ('Commande', liste(COMMANDES, b.valeur, function (v) {
+        var c = COMMANDES.filter(function (x) { return x[0] === v; })[0];
+        b.valeur = v; b.nom = c[1].replace(/^Ouvrir /, ''); b.icone = c[2]; maj(); panneau();
+      })));
+    } else if (b.type === 'app') {
+      var apps = infos.apps.map(function (a) { return [a.id, a.nom]; });
+      if (!apps.some(function (a) { return a[0] === b.valeur; })) { apps.unshift([b.valeur, b.valeur ? b.nom : 'Liste en cours de chargement…']); }
+      p.append(champ('Application', liste(apps, b.valeur, function (v) {
+        b.valeur = v; b.nom = apps.filter(function (a) { return a[0] === v; })[0][1].slice(0, 40); maj(); panneau();
+      })));
+    } else if (b.type === 'site') {
+      var u = el('input', { type: 'url', value: b.valeur, onchange: function () {
+        var v = u.value.trim(); if (!/^https?:\/\//i.test(v)) { v = 'https://' + v; }
+        u.value = v; b.valeur = v; maj();
+      } });
+      p.append(champ('Adresse du site', u));
+    } else if (b.type === 'audio') {
+      var sorties = infos.sorties.map(function (a) { return [a.id, a.nom]; });
+      if (!sorties.some(function (a) { return a[0] === b.valeur; })) { sorties.unshift([b.valeur, b.nom + ' (débranchée)']); }
+      p.append(champ('Sortie audio', liste(sorties, b.valeur, function (v) {
+        b.valeur = v; b.nom = sorties.filter(function (a) { return a[0] === v; })[0][1].slice(0, 40); maj(); panneau();
+      })));
+    } else { raccourci(p, b); }
+    p.append(el('div', { className: 'aide', textContent: 'Couleur' }));
+    p.append(palette(COULEURS, b.couleur, function (c, x) { x.style.background = c; x.setAttribute('aria-label', 'Couleur ' + c); }, function (c) { b.couleur = c; }));
+    p.append(el('div', { className: 'aide', textContent: 'Icône' }));
+    p.append(palette(Object.keys(ICONES), b.icone, function (n, x) { x.append(icone(n)); x.setAttribute('aria-label', n); }, function (n) { b.icone = n; }));
+    p.append(el('button', { className: 'bouton', textContent: 'Tester', onclick: function () {
+      appel('POST', '/config', JSON.stringify(config)).then(function (v) { version = v; return appel('POST', '/action/' + b.id); }).then(function (x) { message(x === 'ok' ? 'Commande envoyée' : x); }, dire);
+    } }), el('button', { className: 'bouton danger', textContent: 'Vider la touche', onclick: function () { l[choisi] = null; maj(); panneau(); } }));
+    p.append(el('button', { className: 'bouton', textContent: 'Fermer', onclick: function () { choisi = -1; dessiner(); panneau(); } }));
+  }
+  function palette(valeurs, actuel, peindre, prendre) {
+    var d = el('div', { className: 'choix' });
+    valeurs.forEach(function (v) {
+      var x = el('button', { className: v === actuel ? 'active' : '', onclick: function () { prendre(v); maj(); panneau(); } });
+      peindre(v, x); d.append(x);
+    });
+    return d;
+  }
+  function raccourci(p, b) {
+    var parts = b.valeur.split('+'), touche = parts.pop();
+    function ecrire() { b.valeur = parts.concat(touche).join('+'); maj(); }
+    var m = el('div', { className: 'modifs' });
+    [['ctrl', 'Ctrl'], ['alt', 'Alt'], ['shift', 'Maj'], ['win', 'Windows']].forEach(function (x) {
+      var c = el('input', { type: 'checkbox', checked: parts.indexOf(x[0]) >= 0, onchange: function () {
+        parts = parts.filter(function (y) { return y !== x[0]; }); if (c.checked) { parts.push(x[0]); } ecrire();
+      } });
+      var lb = el('label', {}, [c, ' ' + x[1]]); c.style.cssText = 'display:inline;width:auto;height:auto;margin:0'; m.append(lb);
+    });
+    p.append(m, champ('Touche', liste(TOUCHES.map(function (t) { return [CODES[t] || t.toLowerCase(), t]; }), touche, function (v) { touche = v; ecrire(); })));
+  }
+  function reglerDeezer(p) {
+    if (!config.deezer) { config.deezer = { profil: '', favoris: [] }; }
+    var dz = config.deezer, s = el('section', {}, [el('h2', { textContent: 'Deezer' })]);
+    if (!Array.isArray(dz.favoris)) { dz.favoris = []; }
+    function resoudre(lien, motif) {
+      lien = lien.trim();
+      var m = motif.exec(lien); if (m) { return Promise.resolve(m); }
+      if (!/^https:\/\/(link\.deezer\.com|deezer\.page\.link)\//.test(lien)) { return Promise.resolve(null); }
+      return appel('GET', '/deezer/lien?u=' + encodeURIComponent(lien)).then(function (x) { try { x = decodeURIComponent(x); } catch (e) {} return motif.exec(x); });
+    }
+    var pr = el('input', { value: dz.profil ? 'https://www.deezer.com/profile/' + dz.profil : '', placeholder: 'https://www.deezer.com/fr/profile/…', onchange: function () {
+      if (!pr.value.trim()) { dz.profil = ''; maj(); return; }
+      resoudre(pr.value, /(?:profile|user)\/(\d+)|^(\d+)$/).then(function (m) {
+        if (!m) { message('Ce lien n’est pas celui d’un profil Deezer.', true); return; }
+        dz.profil = m[1] || m[2]; maj(); panneau();
+      }).catch(dire);
+    } });
+    s.append(champ('Lien de ton profil', pr), el('p', { className: 'aide', textContent: 'Sur deezer.com, ouvre ton profil et copie l’adresse de la page. Seules tes playlists publiques apparaissent.' }));
+    var nom = el('input', { maxLength: 60 }), lien = el('input', { placeholder: 'https://www.deezer.com/fr/playlist/…' });
+    s.append(champ('Ajouter une playlist, même privée : son nom', nom), champ('Son lien', lien), el('button', { className: 'bouton', textContent: 'Ajouter', onclick: function () {
+      resoudre(lien.value, /(playlist|album)\/(\d+)/).then(function (m) {
+        if (!m || !nom.value.trim()) { message('Il faut un nom et un lien de playlist ou d’album.', true); return; }
+        if (dz.favoris.length >= 50) { message('50 playlists au maximum.', true); return; }
+        dz.favoris.push({ type: m[1], id: m[2], nom: nom.value.trim() }); maj(); panneau();
+      }).catch(dire);
+    } }));
+    dz.favoris.forEach(function (f, i) {
+      s.append(el('p', { className: 'aide' }, [f.nom + ' ', el('button', { className: 'bouton', textContent: 'Retirer', onclick: function () { dz.favoris.splice(i, 1); maj(); panneau(); } })]));
+    });
+    p.append(s);
+  }
+  function accueil(p) {
+    var s = el('section', {}, [el('h2', { textContent: 'Connecter l’iPad' })]);
+    if (infos.adresses.length) {
+      s.append(el('p', { className: 'aide', textContent: 'Avec l’appareil photo de l’iPad, vise ce code, puis touche le lien. L’iPad doit être sur le même Wi-Fi.' }));
+      var q = qrcode(0, 'M'); q.addData(infos.adresses[0]); q.make();
+      s.append(el('div', { id: 'qr', innerHTML: q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }) }));
+      s.append(el('p', { className: 'aide' }));
+      infos.adresses.forEach(function (a) { s.append(el('p', { className: 'aide', textContent: a })); });
+    } else { s.append(el('p', { className: 'aide', textContent: 'Aucun réseau trouvé. Connecte le PC au Wi-Fi, puis relance.' })); }
+    p.append(s);
+    p.append(el('section', {}, [el('h2', { textContent: 'Personnaliser' }), el('p', { className: 'aide', textContent: 'Clique sur une touche pour la changer, ou fais-la glisser pour la déplacer. L’iPad se met à jour tout seul.' })]));
+    var nom = el('input', { value: config.pages[page].nom, maxLength: 20, oninput: function () { config.pages[page].nom = nom.value; maj(); } });
+    var z = el('section', {}, [champ('Nom de cette page', nom)]);
+    if (config.pages.length > 1) {
+      z.append(el('button', { className: 'bouton danger', textContent: 'Supprimer cette page', onclick: function () {
+        if (confirm('Supprimer la page « ' + config.pages[page].nom + ' » et ses touches ?')) { config.pages.splice(page, 1); page = 0; maj(); panneau(); }
+      } }));
+    }
+    p.append(z);
+    reglerDeezer(p);
+    p.append(el('p', { className: 'aide', textContent: 'Version ' + numero }));
+  }
+
+  /* ---------- Suivi du PC ---------- */
+  function charger() { return appel('GET', '/config').then(function (x) { config = JSON.parse(x); dessiner(); if (musique && onglet === 'miennes' && $('tete').hidden) { choisirOnglet('miennes'); } else if (!musique) { bibli = false; } }); }
+  function horloge() { var d = new Date(); $('heure').textContent = d.getHours() + ':' + ('0' + d.getMinutes()).slice(-2); }
+  function suivre() {
+    appel('GET', '/etat').then(function (x) {
+      var e = JSON.parse(x), m = $('mesures');
+      if (app && e.app !== app) { location.reload(); return; }
+      app = e.app; numero = e.numero;
+      if ((e.maj || 0) !== majPrete) { majPrete = e.maj || 0; dessiner(); }
+      media = e.media; mediaLu = Date.now(); afficherMedia(); verifierLecture(); m.textContent = '';
+      [['CPU', e.cpu, ' %'], ['RAM', e.ram, ' %'], ['GPU', e.gpu, ' %'], ['Disque C', e.disque, ' Go libres']].forEach(function (v) {
+        if (typeof v[1] === 'number') { m.append(v[0] + ' ', el('b', { textContent: v[1] + v[2] })); }
+      });
+      if (e.version !== version && !(edition && version)) { return charger().then(function () { version = e.version; panneau(); }); }
+    }).catch(dire).then(function () { setTimeout(suivre, 1000); });
+  }
+  function lireInfos() {
+    appel('GET', '/infos').then(function (x) {
+      infos = JSON.parse(x);
+      var change = x !== lireInfos.x; lireInfos.x = x;
+      ['apps', 'adresses', 'sorties'].forEach(function (n) { if (!Array.isArray(infos[n])) { infos[n] = (infos[n] && infos[n].value) || []; } });
+      if (change && config && choisi < 0) { panneau(); }
+      setTimeout(lireInfos, infos.pret ? 10000 : 1500);
+    }).catch(function () { setTimeout(lireInfos, 3000); });
+  }
+  horloge(); setInterval(horloge, 1000);
+  if (edition) { var s = el('script', { src: '/qr.js', onload: lireInfos }); document.head.append(s); }
+  else { preparerMusique(); }
+  suivre();
+})();
+</script>
+</body>
+</html>

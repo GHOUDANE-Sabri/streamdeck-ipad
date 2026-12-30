@@ -1,0 +1,219 @@
+{
+ "pages": [
+  {
+   "nom": "Principal",
+   "boutons": [
+    {
+     "id": "t1",
+     "nom": "Deezer",
+     "icone": "music",
+     "couleur": "#b493f5",
+     "type": "commande",
+     "valeur": "deezer"
+    },
+    {
+     "id": "t2",
+     "nom": "Précédent",
+     "icone": "skip-back",
+     "couleur": "#b493f5",
+     "type": "commande",
+     "valeur": "precedent"
+    },
+    {
+     "id": "t3",
+     "nom": "Lecture",
+     "icone": "play",
+     "couleur": "#b493f5",
+     "type": "commande",
+     "valeur": "lecture"
+    },
+    {
+     "id": "t4",
+     "nom": "Suivant",
+     "icone": "skip-forward",
+     "couleur": "#b493f5",
+     "type": "commande",
+     "valeur": "suivant"
+    },
+    {
+     "id": "t5",
+     "nom": "Muet",
+     "icone": "volume-x",
+     "couleur": "#f0a860",
+     "type": "commande",
+     "valeur": "muet"
+    },
+    {
+     "id": "t6",
+     "nom": "Navigateur",
+     "icone": "globe",
+     "couleur": "#6fa8ff",
+     "type": "site",
+     "valeur": "https://www.google.fr/"
+    },
+    {
+     "id": "t7",
+     "nom": "VS Code",
+     "icone": "code-xml",
+     "couleur": "#6fa8ff",
+     "type": "commande",
+     "valeur": "vscode"
+    },
+    {
+     "id": "t8",
+     "nom": "Fichiers",
+     "icone": "folder",
+     "couleur": "#6fa8ff",
+     "type": "commande",
+     "valeur": "explorateur"
+    },
+    {
+     "id": "t9",
+     "nom": "Son −",
+     "icone": "volume-1",
+     "couleur": "#f0a860",
+     "type": "commande",
+     "valeur": "son-moins"
+    },
+    {
+     "id": "t10",
+     "nom": "Son +",
+     "icone": "volume-2",
+     "couleur": "#f0a860",
+     "type": "commande",
+     "valeur": "son-plus"
+    },
+    {
+     "id": "t11",
+     "nom": "YouTube",
+     "icone": "square-play",
+     "couleur": "#f07a6a",
+     "type": "site",
+     "valeur": "https://www.youtube.com/"
+    },
+    {
+     "id": "t12",
+     "nom": "Capture",
+     "icone": "camera",
+     "couleur": "#5ec4b3",
+     "type": "commande",
+     "valeur": "capture"
+    },
+    {
+     "id": "t13",
+     "nom": "Bureau",
+     "icone": "monitor",
+     "couleur": "#5ec4b3",
+     "type": "commande",
+     "valeur": "bureau"
+    },
+    {
+     "id": "t14",
+     "nom": "Tâches",
+     "icone": "activity",
+     "couleur": "#5ec4b3",
+     "type": "commande",
+     "valeur": "taches"
+    },
+    {
+     "id": "t15",
+     "nom": "Verrouiller",
+     "icone": "lock",
+     "couleur": "#f07a6a",
+     "type": "commande",
+     "valeur": "verrouiller"
+    }
+   ]
+  },
+  {
+   "nom": "Raccourcis",
+   "boutons": [
+    {
+     "id": "t16",
+     "nom": "Copier",
+     "icone": "copy",
+     "couleur": "#6fa8ff",
+     "type": "raccourci",
+     "valeur": "ctrl+c"
+    },
+    {
+     "id": "t17",
+     "nom": "Coller",
+     "icone": "clipboard",
+     "couleur": "#6fa8ff",
+     "type": "raccourci",
+     "valeur": "ctrl+v"
+    },
+    {
+     "id": "t18",
+     "nom": "Annuler",
+     "icone": "undo-2",
+     "couleur": "#f0a860",
+     "type": "raccourci",
+     "valeur": "ctrl+z"
+    },
+    {
+     "id": "t19",
+     "nom": "Rétablir",
+     "icone": "redo-2",
+     "couleur": "#f0a860",
+     "type": "raccourci",
+     "valeur": "ctrl+y"
+    },
+    {
+     "id": "t20",
+     "nom": "Enregistrer",
+     "icone": "save",
+     "couleur": "#a5cf6b",
+     "type": "raccourci",
+     "valeur": "ctrl+s"
+    },
+    {
+     "id": "t21",
+     "nom": "Nouvel onglet",
+     "icone": "plus",
+     "couleur": "#5ec4b3",
+     "type": "raccourci",
+     "valeur": "ctrl+t"
+    },
+    {
+     "id": "t22",
+     "nom": "Fermer l’onglet",
+     "icone": "x",
+     "couleur": "#f07a6a",
+     "type": "raccourci",
+     "valeur": "ctrl+w"
+    },
+    {
+     "id": "t23",
+     "nom": "Actualiser",
+     "icone": "refresh-cw",
+     "couleur": "#5ec4b3",
+     "type": "raccourci",
+     "valeur": "f5"
+    },
+    {
+     "id": "t24",
+     "nom": "Plein écran",
+     "icone": "maximize",
+     "couleur": "#8fa3bd",
+     "type": "raccourci",
+     "valeur": "f11"
+    },
+    {
+     "id": "t25",
+     "nom": "Fenêtres",
+     "icone": "layers",
+     "couleur": "#8fa3bd",
+     "type": "raccourci",
+     "valeur": "win+tab"
+    },
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  }
+ ]
+}
