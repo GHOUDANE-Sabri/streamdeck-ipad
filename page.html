@@ -23,13 +23,15 @@ button, input, select { font: inherit; color: inherit; }
 #grille { flex: 1; min-height: 0; display: grid; gap: 14px; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); }
 .touche { --c: #8fa3bd; min-width: 0; min-height: 0; border: 0; border-radius: 18px; padding: 8px; background: #1e242c; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; touch-action: none; transition: transform .08s, background .25s; }
 .touche svg { width: 46%; max-width: 68px; height: auto; color: var(--c); flex: none; pointer-events: none; }
-.touche span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; font-weight: 500; pointer-events: none; }
+.touche span { max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; line-height: 1.2; text-align: center; font-size: 17px; font-weight: 500; pointer-events: none; }
 .touche.appui { transform: scale(.94); background: var(--c); transition: none; }
 .touche.appui svg, .touche.appui span { color: #101317; }
 .touche.rate { background: #8c3a2c; }
 .touche.vide { background: #161a20; }
-#pages { display: flex; justify-content: center; gap: 10px; padding-top: 14px; }
-#pages button { border: 0; border-radius: 12px; background: none; color: #98a2b0; height: 44px; padding: 0 22px; touch-action: manipulation; }
+#pages { display: flex; gap: 6px; padding-top: 14px; overflow-x: auto; flex: none; }
+#pages button:first-child { margin-left: auto; }
+#pages button:last-child { margin-right: auto; }
+#pages button { border: 0; border-radius: 12px; background: none; color: #98a2b0; height: 44px; padding: 0 16px; flex: none; white-space: nowrap; touch-action: manipulation; }
 #pages button.maj { background: #5ec4b3; color: #101317; font-weight: 600; }
 #pages button.active { background: #2a323d; color: #eef1f5; }
 #musique { flex: 1; min-height: 0; display: grid; gap: 22px; grid-template-columns: minmax(0, 38fr) minmax(0, 62fr); }
@@ -126,15 +128,15 @@ section { margin-bottom: 26px; }
   var edition = location.pathname === '/editer';
   document.body.className = edition ? 'edition' : 'ipad';
   var cle = (/[?&]k=([a-z0-9]+)/.exec(location.search) || [])[1] || '';
-  var config = null, version = null, page = 0, choisi = -1, app = null, majPrete = 0, numero = 0, infos = { apps: [], adresses: [], sorties: [] };
+  var config = null, version = null, page = 0, choisi = -1, app = null, majPrete = 0, numero = 0, modeles = [], infos = { apps: [], adresses: [], sorties: [] };
   var COULEURS = ['#8fa3bd', '#5ec4b3', '#6fa8ff', '#b493f5', '#f08fb8', '#f07a6a', '#f0a860', '#a5cf6b'];
   var COMMANDES = [['deezer', 'Ouvrir Deezer', 'music'], ['vscode', 'Ouvrir VS Code', 'code-xml'], ['lecture', 'Lecture / pause', 'play'],
     ['precedent', 'Titre précédent', 'skip-back'], ['suivant', 'Titre suivant', 'skip-forward'], ['muet', 'Couper le son', 'volume-x'],
     ['son-moins', 'Baisser le son', 'volume-1'], ['son-plus', 'Monter le son', 'volume-2'], ['audio-suivant', 'Sortie audio suivante', 'headphones'], ['explorateur', 'Mes fichiers', 'folder'],
     ['bureau', 'Afficher le bureau', 'monitor'], ['capture', 'Capture d’écran', 'camera'], ['taches', 'Gestionnaire des tâches', 'activity'],
     ['verrouiller', 'Verrouiller le PC', 'lock']];
-  var TOUCHES = 'A B C D E F G H I J K L M N O P Q R S T U V W X Y Z 0 1 2 3 4 5 6 7 8 9 F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 Entrée Échap Espace Tab Retour Suppr Haut Bas Gauche Droite Début Fin PagePréc PageSuiv'.split(' ');
-  var CODES = { 'Entrée': 'enter', 'Échap': 'esc', 'Espace': 'space', 'Tab': 'tab', 'Retour': 'backspace', 'Suppr': 'delete', 'Haut': 'up', 'Bas': 'down', 'Gauche': 'left', 'Droite': 'right', 'Début': 'home', 'Fin': 'end', 'PagePréc': 'pageup', 'PageSuiv': 'pagedown' };
+  var TOUCHES = 'A B C D E F G H I J K L M N O P Q R S T U V W X Y Z 0 1 2 3 4 5 6 7 8 9 F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 Entrée Échap Espace Tab Retour Suppr Haut Bas Gauche Droite Début Fin PagePréc PageSuiv Pavé+ Pavé− Point'.split(' ');
+  var CODES = { 'Entrée': 'enter', 'Échap': 'esc', 'Espace': 'space', 'Tab': 'tab', 'Retour': 'backspace', 'Suppr': 'delete', 'Haut': 'up', 'Bas': 'down', 'Gauche': 'left', 'Droite': 'right', 'Début': 'home', 'Fin': 'end', 'PagePréc': 'pageup', 'PageSuiv': 'pagedown', 'Pavé+': 'numplus', 'Pavé−': 'numminus', 'Point': 'period' };
 
   function $(id) { return document.getElementById(id); }
   function el(nom, props, enfants) {
@@ -429,6 +431,12 @@ section { margin-bottom: 26px; }
     return d;
   }
   function raccourci(p, b) {
+    if (modeles.length) {
+      p.append(champ('Raccourci tout prêt', liste([['', 'Choisir…']].concat(modeles.map(function (m, i) { return [String(i), m.page + ' : ' + m.nom]; })), '', function (v) {
+        var m = modeles[v]; if (!m) { return; }
+        b.nom = m.nom; b.icone = m.icone; b.couleur = m.couleur; b.valeur = m.valeur; maj(); panneau();
+      })));
+    }
     var parts = b.valeur.split('+'), touche = parts.pop();
     function ecrire() { b.valeur = parts.concat(touche).join('+'); maj(); }
     var m = el('div', { className: 'modifs' });
@@ -520,7 +528,11 @@ section { margin-bottom: 26px; }
     }).catch(function () { setTimeout(lireInfos, 3000); });
   }
   horloge(); setInterval(horloge, 1000);
-  if (edition) { var s = el('script', { src: '/qr.js', onload: lireInfos }); document.head.append(s); }
+  if (edition) {
+    appel('GET', '/modeles.json').then(function (x) {
+      JSON.parse(x).pages.forEach(function (pg) { pg.boutons.forEach(function (m) { if (m && m.type === 'raccourci') { modeles.push({ page: pg.nom, nom: m.nom, icone: m.icone, couleur: m.couleur, valeur: m.valeur }); } }); });
+    }).catch(dire);
+    var s = el('script', { src: '/qr.js', onload: lireInfos }); document.head.append(s); }
   else { preparerMusique(); }
   suivre();
 })();

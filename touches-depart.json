@@ -208,12 +208,423 @@
      "type": "raccourci",
      "valeur": "win+tab"
     },
-    null,
-    null,
-    null,
-    null,
-    null
+    {
+     "id": "audio1",
+     "nom": "Sortie audio",
+     "icone": "headphones",
+     "couleur": "#f0a860",
+     "type": "commande",
+     "valeur": "audio-suivant"
+    },
+    {
+     "id": "rac1",
+     "nom": "Couper",
+     "icone": "scissors",
+     "couleur": "#6fa8ff",
+     "type": "raccourci",
+     "valeur": "ctrl+x"
+    },
+    {
+     "id": "rac2",
+     "nom": "Tout sélectionner",
+     "icone": "text-select",
+     "couleur": "#6fa8ff",
+     "type": "raccourci",
+     "valeur": "ctrl+a"
+    },
+    {
+     "id": "rac3",
+     "nom": "Rechercher",
+     "icone": "search",
+     "couleur": "#a5cf6b",
+     "type": "raccourci",
+     "valeur": "ctrl+f"
+    },
+    {
+     "id": "rac4",
+     "nom": "Imprimer",
+     "icone": "printer",
+     "couleur": "#8fa3bd",
+     "type": "raccourci",
+     "valeur": "ctrl+p"
+    }
+   ]
+  },
+  {
+   "nom": "Windows",
+   "boutons": [
+    {
+     "id": "win1",
+     "nom": "Fenêtre à gauche",
+     "icone": "panel-left",
+     "couleur": "#6fa8ff",
+     "type": "raccourci",
+     "valeur": "win+left"
+    },
+    {
+     "id": "win2",
+     "nom": "Fenêtre à droite",
+     "icone": "panel-right",
+     "couleur": "#6fa8ff",
+     "type": "raccourci",
+     "valeur": "win+right"
+    },
+    {
+     "id": "win3",
+     "nom": "Agrandir",
+     "icone": "maximize",
+     "couleur": "#6fa8ff",
+     "type": "raccourci",
+     "valeur": "win+up"
+    },
+    {
+     "id": "win4",
+     "nom": "Réduire",
+     "icone": "minimize",
+     "couleur": "#6fa8ff",
+     "type": "raccourci",
+     "valeur": "win+down"
+    },
+    {
+     "id": "win5",
+     "nom": "Autre écran",
+     "icone": "monitor-up",
+     "couleur": "#6fa8ff",
+     "type": "raccourci",
+     "valeur": "win+shift+right"
+    },
+    {
+     "id": "win6",
+     "nom": "Bureau précédent",
+     "icone": "arrow-left",
+     "couleur": "#b493f5",
+     "type": "raccourci",
+     "valeur": "ctrl+win+left"
+    },
+    {
+     "id": "win7",
+     "nom": "Bureau suivant",
+     "icone": "arrow-right",
+     "couleur": "#b493f5",
+     "type": "raccourci",
+     "valeur": "ctrl+win+right"
+    },
+    {
+     "id": "win8",
+     "nom": "Nouveau bureau",
+     "icone": "square-plus",
+     "couleur": "#b493f5",
+     "type": "raccourci",
+     "valeur": "ctrl+win+d"
+    },
+    {
+     "id": "win9",
+     "nom": "Fermer le bureau",
+     "icone": "square-x",
+     "couleur": "#b493f5",
+     "type": "raccourci",
+     "valeur": "ctrl+win+f4"
+    },
+    {
+     "id": "win10",
+     "nom": "Dernière fenêtre",
+     "icone": "app-window",
+     "couleur": "#5ec4b3",
+     "type": "raccourci",
+     "valeur": "alt+tab"
+    },
+    {
+     "id": "win11",
+     "nom": "Rechercher",
+     "icone": "search",
+     "couleur": "#a5cf6b",
+     "type": "raccourci",
+     "valeur": "win+s"
+    },
+    {
+     "id": "win12",
+     "nom": "Presse-papiers",
+     "icone": "clipboard",
+     "couleur": "#a5cf6b",
+     "type": "raccourci",
+     "valeur": "win+v"
+    },
+    {
+     "id": "win13",
+     "nom": "Émojis",
+     "icone": "smile",
+     "couleur": "#f0a860",
+     "type": "raccourci",
+     "valeur": "win+period"
+    },
+    {
+     "id": "win14",
+     "nom": "Paramètres",
+     "icone": "settings",
+     "couleur": "#8fa3bd",
+     "type": "raccourci",
+     "valeur": "win+i"
+    },
+    {
+     "id": "win15",
+     "nom": "Fermer la fenêtre",
+     "icone": "x",
+     "couleur": "#f07a6a",
+     "type": "raccourci",
+     "valeur": "alt+f4"
+    }
+   ]
+  },
+  {
+   "nom": "Internet",
+   "boutons": [
+    {
+     "id": "web1",
+     "nom": "Page précédente",
+     "icone": "arrow-left",
+     "couleur": "#6fa8ff",
+     "type": "raccourci",
+     "valeur": "alt+left"
+    },
+    {
+     "id": "web2",
+     "nom": "Page suivante",
+     "icone": "arrow-right",
+     "couleur": "#6fa8ff",
+     "type": "raccourci",
+     "valeur": "alt+right"
+    },
+    {
+     "id": "web3",
+     "nom": "Onglet précédent",
+     "icone": "panel-left",
+     "couleur": "#5ec4b3",
+     "type": "raccourci",
+     "valeur": "ctrl+shift+tab"
+    },
+    {
+     "id": "web4",
+     "nom": "Onglet suivant",
+     "icone": "panel-right",
+     "couleur": "#5ec4b3",
+     "type": "raccourci",
+     "valeur": "ctrl+tab"
+    },
+    {
+     "id": "web5",
+     "nom": "Rouvrir l’onglet",
+     "icone": "undo-2",
+     "couleur": "#5ec4b3",
+     "type": "raccourci",
+     "valeur": "ctrl+shift+t"
+    },
+    {
+     "id": "web6",
+     "nom": "Barre d’adresse",
+     "icone": "link",
+     "couleur": "#a5cf6b",
+     "type": "raccourci",
+     "valeur": "ctrl+l"
+    },
+    {
+     "id": "web7",
+     "nom": "Chercher dans la page",
+     "icone": "search",
+     "couleur": "#a5cf6b",
+     "type": "raccourci",
+     "valeur": "ctrl+f"
+    },
+    {
+     "id": "web8",
+     "nom": "Zoom −",
+     "icone": "zoom-out",
+     "couleur": "#f0a860",
+     "type": "raccourci",
+     "valeur": "ctrl+numminus"
+    },
+    {
+     "id": "web9",
+     "nom": "Zoom 100 %",
+     "icone": "circle-dot",
+     "couleur": "#f0a860",
+     "type": "raccourci",
+     "valeur": "ctrl+0"
+    },
+    {
+     "id": "web10",
+     "nom": "Zoom +",
+     "icone": "zoom-in",
+     "couleur": "#f0a860",
+     "type": "raccourci",
+     "valeur": "ctrl+numplus"
+    },
+    {
+     "id": "web11",
+     "nom": "Favori",
+     "icone": "bookmark",
+     "couleur": "#f08fb8",
+     "type": "raccourci",
+     "valeur": "ctrl+d"
+    },
+    {
+     "id": "web12",
+     "nom": "Historique",
+     "icone": "history",
+     "couleur": "#8fa3bd",
+     "type": "raccourci",
+     "valeur": "ctrl+h"
+    },
+    {
+     "id": "web13",
+     "nom": "Téléchargements",
+     "icone": "download",
+     "couleur": "#8fa3bd",
+     "type": "raccourci",
+     "valeur": "ctrl+j"
+    },
+    {
+     "id": "web14",
+     "nom": "Navigation privée",
+     "icone": "eye-off",
+     "couleur": "#b493f5",
+     "type": "raccourci",
+     "valeur": "ctrl+shift+n"
+    },
+    {
+     "id": "web15",
+     "nom": "Haut de page",
+     "icone": "arrow-up",
+     "couleur": "#6fa8ff",
+     "type": "raccourci",
+     "valeur": "home"
+    }
+   ]
+  },
+  {
+   "nom": "VS Code",
+   "boutons": [
+    {
+     "id": "code1",
+     "nom": "Lancer",
+     "icone": "play",
+     "couleur": "#a5cf6b",
+     "type": "raccourci",
+     "valeur": "ctrl+f5"
+    },
+    {
+     "id": "code2",
+     "nom": "Déboguer",
+     "icone": "bug",
+     "couleur": "#a5cf6b",
+     "type": "raccourci",
+     "valeur": "f5"
+    },
+    {
+     "id": "code3",
+     "nom": "Arrêter",
+     "icone": "square",
+     "couleur": "#f07a6a",
+     "type": "raccourci",
+     "valeur": "shift+f5"
+    },
+    {
+     "id": "code4",
+     "nom": "Point d’arrêt",
+     "icone": "circle-dot",
+     "couleur": "#f07a6a",
+     "type": "raccourci",
+     "valeur": "f9"
+    },
+    {
+     "id": "code5",
+     "nom": "Pas à pas",
+     "icone": "step-forward",
+     "couleur": "#a5cf6b",
+     "type": "raccourci",
+     "valeur": "f10"
+    },
+    {
+     "id": "code6",
+     "nom": "Ouvrir un fichier",
+     "icone": "file-search",
+     "couleur": "#6fa8ff",
+     "type": "raccourci",
+     "valeur": "ctrl+p"
+    },
+    {
+     "id": "code7",
+     "nom": "Chercher partout",
+     "icone": "search",
+     "couleur": "#6fa8ff",
+     "type": "raccourci",
+     "valeur": "ctrl+shift+f"
+    },
+    {
+     "id": "code8",
+     "nom": "Aller à la définition",
+     "icone": "arrow-right",
+     "couleur": "#6fa8ff",
+     "type": "raccourci",
+     "valeur": "f12"
+    },
+    {
+     "id": "code9",
+     "nom": "Renommer",
+     "icone": "pencil",
+     "couleur": "#f0a860",
+     "type": "raccourci",
+     "valeur": "f2"
+    },
+    {
+     "id": "code10",
+     "nom": "Mettre en forme",
+     "icone": "align-left",
+     "couleur": "#f0a860",
+     "type": "raccourci",
+     "valeur": "shift+alt+f"
+    },
+    {
+     "id": "code11",
+     "nom": "Sélection suivante",
+     "icone": "text-select",
+     "couleur": "#f0a860",
+     "type": "raccourci",
+     "valeur": "ctrl+d"
+    },
+    {
+     "id": "code12",
+     "nom": "Commandes",
+     "icone": "command",
+     "couleur": "#b493f5",
+     "type": "raccourci",
+     "valeur": "ctrl+shift+p"
+    },
+    {
+     "id": "code13",
+     "nom": "Barre latérale",
+     "icone": "panel-left",
+     "couleur": "#8fa3bd",
+     "type": "raccourci",
+     "valeur": "ctrl+b"
+    },
+    {
+     "id": "code14",
+     "nom": "Panneau du bas",
+     "icone": "panel-bottom",
+     "couleur": "#8fa3bd",
+     "type": "raccourci",
+     "valeur": "ctrl+j"
+    },
+    {
+     "id": "code15",
+     "nom": "Git",
+     "icone": "git-branch",
+     "couleur": "#f08fb8",
+     "type": "raccourci",
+     "valeur": "ctrl+shift+g"
+    }
    ]
   }
- ]
+ ],
+ "maj": 3
 }

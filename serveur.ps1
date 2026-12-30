@@ -106,7 +106,7 @@ function Choisir-Sortie([string]$id) {
 
 # ---------- Clavier ----------
 $vk = @{ ctrl = 0x11; alt = 0x12; shift = 0x10; win = 0x5B; enter = 0x0D; esc = 0x1B; space = 0x20; tab = 0x09; backspace = 0x08
-    delete = 0x2E; up = 0x26; down = 0x28; left = 0x25; right = 0x27; home = 0x24; end = 0x23; pageup = 0x21; pagedown = 0x22 }
+    delete = 0x2E; up = 0x26; down = 0x28; left = 0x25; right = 0x27; home = 0x24; end = 0x23; pageup = 0x21; pagedown = 0x22; numplus = 0x6B; numminus = 0x6D; period = 0xBE }
 foreach ($n in 65..90) { $vk[([string][char]$n).ToLowerInvariant()] = $n }
 foreach ($n in 0..9) { $vk["$n"] = 0x30 + $n }
 foreach ($n in 1..12) { $vk["f$n"] = 0x6F + $n }
@@ -263,6 +263,32 @@ if (-not $script:config.maj) {
         Copy-Item $fichier (Join-Path $ici 'touches-avant-maj.json') -Force
         [IO.File]::WriteAllText($fichier, $t, $utf8)
     } catch { Write-Host "La touche audio n'a pas pu etre ajoutee : $($_.Exception.Message)"; Adopter $avant }
+}
+
+# Version 3 des touches : complete la page Raccourcis et ajoute les nouvelles pages, sans changer l'existant
+if ([int]$script:config.maj -lt 3) {
+    $avant = $script:configTexte
+    try {
+        $c = $avant | ConvertFrom-Json
+        $depart = [IO.File]::ReadAllText((Join-Path $ici 'touches-depart.json'), $utf8) | ConvertFrom-Json
+        $pages = New-Object Collections.ArrayList
+        foreach ($p in $c.pages) { [void]$pages.Add($p) }
+        foreach ($n in @($depart.pages | Select-Object -Skip 1)) {
+            $deja = @($pages | Where-Object { $_.nom -eq $n.nom })[0]
+            if (-not $deja) { if ($pages.Count -lt 8) { [void]$pages.Add($n) }; continue }
+            if ($n.nom -ne 'Raccourcis') { continue }
+            $valeurs = @($deja.boutons | Where-Object { $_ } | ForEach-Object { $_.valeur })
+            $neuves = @($n.boutons | Where-Object { $_.type -eq 'raccourci' -and $valeurs -notcontains $_.valeur -and $_.id -like 'rac*' })
+            $k = 0
+            for ($i = 0; $i -lt 15 -and $k -lt $neuves.Count; $i++) { if ($null -eq $deja.boutons[$i]) { $deja.boutons[$i] = $neuves[$k]; $k++ } }
+        }
+        $c.pages = $pages.ToArray()
+        $c | Add-Member -NotePropertyName maj -NotePropertyValue 3 -Force
+        $t = ConvertTo-Json -InputObject $c -Depth 8
+        Adopter $t
+        Copy-Item $fichier (Join-Path $ici 'touches-avant-maj.json') -Force
+        [IO.File]::WriteAllText($fichier, $t, $utf8)
+    } catch { Write-Host "Les nouveaux raccourcis n'ont pas pu etre ajoutes : $($_.Exception.Message)"; Adopter $avant }
 }
 
 # ---------- Cle secrete, creee au premier lancement ----------
@@ -451,6 +477,7 @@ function Traiter($client, [string]$premiere, [string]$corps) {
     # Fichiers sans secret
     switch -CaseSensitive ($route) {
         'GET /icones.js' { Repondre-Fichier $client 'text/javascript; charset=utf-8' 'icones.js'; return }
+        'GET /modeles.json' { Repondre-Fichier $client 'application/json; charset=utf-8' 'touches-depart.json'; return }
         'GET /qr.js'     { Repondre-Fichier $client 'text/javascript; charset=utf-8' 'qr.js'; return }
         'GET /icone.png' { Repondre-Fichier $client 'image/png' 'icone.png'; return }
     }
