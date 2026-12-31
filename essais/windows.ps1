@@ -22,8 +22,8 @@ s(0,'RIFF');v.setUint32(4,36+n,true);s(8,'WAVEfmt ');v.setUint32(16,16,true);v.s
 var c=document.createElement('canvas');c.width=c.height=300;var g=c.getContext('2d');g.fillStyle='#b493f5';g.fillRect(0,0,300,300);
 var a=new Audio(URL.createObjectURL(new Blob([b],{type:'audio/wav'})));a.play().then(function(){document.title='JOUE';navigator.mediaSession.metadata=new MediaMetadata({title:'Été indien',artist:'Joe',artwork:[{src:c.toDataURL('image/png'),sizes:'300x300',type:'image/png'}]});
 navigator.mediaSession.setActionHandler('seekto',function(e){a.currentTime=e.seekTime});}).catch(function(e){document.title='ERREUR '+e});}</script>
-'@ | Set-Content "$d\faux.html" -Encoding UTF8
-$sv = [IO.File]::ReadAllText("$d\serveur.ps1").Replace('Start-Process "deezer://$chemin"', "Start-Process msedge -ArgumentList '--no-first-run', '--autoplay-policy=no-user-gesture-required', `"--app=file:///`$((Join-Path `$ici 'faux.html').Replace('\','/').Replace(' ','%20').Replace('&','%26'))`"").Replace("`$appliDeezer = 'Deezer'", "`$appliDeezer = 'msedge'").Replace("(Trouver-App 'Deezer*') -or (Test-Path", '$true -or (Test-Path')
+'@ | Set-Content C:\faux.html -Encoding UTF8
+$sv = [IO.File]::ReadAllText("$d\serveur.ps1").Replace('Start-Process "deezer://$chemin"', "Start-Process msedge -ArgumentList '--no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --user-data-dir=C:\edge --app=file:///C:/faux.html'").Replace("`$appliDeezer = 'Deezer'", "`$appliDeezer = 'msedge'").Replace("(Trouver-App 'Deezer*') -or (Test-Path", '$true -or (Test-Path')
 [IO.File]::WriteAllText("$d\serveur.ps1", $sv, (New-Object Text.UTF8Encoding $true))
 Get-ChildItem $d | ForEach-Object { Set-Content -LiteralPath $_.FullName -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3" }
 
@@ -73,6 +73,7 @@ $r = Appel POST '/deezer/jouer?genre=track&id=123'; "demande $($r.code) $($r.tex
 $ok = $false; for ($n = 0; $n -lt 30; $n++) { Start-Sleep 1; $e = (Appel GET '/etat').texte | ConvertFrom-Json; if ($e.media -and $e.media.titre) { $ok = $true; break } }
 Verif 'le titre demarre et s''affiche' ($ok -and $e.media.titre -eq 'Été indien' -and $e.media.artiste -eq 'Joe' -and $e.media.joue) "$n s : $($e.media | ConvertTo-Json -Compress)"
 Get-Process msedge -ErrorAction SilentlyContinue | Where-Object MainWindowTitle | ForEach-Object { "fenetre : $($_.MainWindowTitle)" }
+"relance : $(((Appel GET '/diagnostic').texte -split "`n") -match 'relance')"
 Start-Sleep 3; $r = Appel GET '/pochette'; Verif 'pochette' ($r.code -eq 200 -and $r.octets.Length -gt 200) "$($r.code) $($r.octets.Length) octets"
 $r = Appel POST '/position?s=40'; Start-Sleep 3; $e = (Appel GET '/etat').texte | ConvertFrom-Json; Verif 'avance dans le titre' ($e.media.position -ge 38 -and $e.media.position -lt 50) "position $($e.media.position) sur $($e.media.duree)"
 $r = Appel POST '/media/lecture'; Start-Sleep 3; $e = (Appel GET '/etat').texte | ConvertFrom-Json; Verif 'pause' ($e.media.joue -eq $false) "joue $($e.media.joue)"
