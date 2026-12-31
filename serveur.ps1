@@ -458,11 +458,11 @@ function Passer-Devant {
 }
 
 # Windows 11 laisse parfois la nouvelle fenetre derriere, par exemple quand le menu Demarrer est ouvert : on la guette et on la met devant
-$guet = @{ devant = [long]0; fin = [DateTime]::MinValue; prochain = [DateTime]::MinValue; avant = @{} }
+$guet = @{ retenir = [DateTime]::MinValue; devant = [long]0; fin = [DateTime]::MinValue; prochain = [DateTime]::MinValue; avant = @{} }
 function Attendre-Fenetre {
     if (-not $fenetresOk) { return }
     $guet.devant = [Sdk.Fenetres]::Devant(); $guet.avant = @{}; foreach ($f in [Sdk.Fenetres]::Lister()) { $guet.avant[$f.Id] = $true }
-    $guet.prochain = [DateTime]::UtcNow.AddMilliseconds(400); $guet.fin = [DateTime]::UtcNow.AddSeconds(8)
+    $guet.prochain = [DateTime]::UtcNow.AddMilliseconds(400); $guet.retenir = [DateTime]::UtcNow.AddSeconds(8); $guet.fin = [DateTime]::UtcNow.AddSeconds(20)
 }
 function Guetter-Fenetre {
     $t = [DateTime]::UtcNow
@@ -1296,7 +1296,7 @@ try {
         foreach ($e in @($afaire)) {
             if ([DateTime]::UtcNow -lt $e.quand) { break }
             # Une appli lente a s'ouvrir ne doit pas faire taper le texte dans la mauvaise fenetre
-            if ('texte', 'raccourci' -ccontains $e.b.type -and [DateTime]::UtcNow -lt $guet.fin) { $retardSuite = $true; break }
+            if ('texte', 'raccourci' -ccontains $e.b.type -and [DateTime]::UtcNow -lt $guet.fin -and [DateTime]::UtcNow -lt $guet.retenir) { $retardSuite = $true; break }
             if ($retardSuite) { $retardSuite = $false; $d = [DateTime]::UtcNow.AddMilliseconds(500) - $e.quand; foreach ($x in $afaire) { $x.quand += $d }; break }
             $afaire.Remove($e)
             try { [void](Executer $e.b) } catch { Noter "Suite, etape $($e.b.type) : $($_.Exception.Message)" }
