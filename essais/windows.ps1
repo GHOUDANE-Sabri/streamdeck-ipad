@@ -1,5 +1,5 @@
 ﻿# Essais du serveur sur un vrai Windows, avec Windows PowerShell 5.1
-$ErrorActionPreference = 'Continue'; $ProgressPreference = 'SilentlyContinue'
+[Console]::OutputEncoding = New-Object Text.UTF8Encoding $false; $ErrorActionPreference = 'Continue'; $ProgressPreference = 'SilentlyContinue'
 $script:rates = 0
 function Verif([string]$nom, $ok, $detail = '') { if ($ok) { "OK    $nom $detail" } else { $script:rates++; "RATE  $nom $detail" } }
 function Attendre-Port([int]$s = 60) { $w = [Diagnostics.Stopwatch]::StartNew(); while ($w.Elapsed.TotalSeconds -lt $s) { try { (New-Object Net.Sockets.TcpClient('127.0.0.1', 8765)).Close(); return $w.Elapsed.TotalSeconds } catch { Start-Sleep -Milliseconds 300 } }; return -1 }

@@ -267,12 +267,12 @@ namespace Sdk {
 try { Add-Type -TypeDefinition $codeOutils -ReferencedAssemblies System.Drawing } catch { Noter "Saisie de texte et icones indisponibles : $($_.Exception.Message)" }
 
 function Basculer([int]$flux) {
-    if (-not $sonOk) { throw "Le reglage du son n'est pas disponible." }
+    if (-not $sonOk) { throw "Le réglage du son n'est pas disponible." }
     $n = [Sdk.Audio]::Lire($flux)
     if ($n -lt 0) { if ($flux) { throw 'Aucun micro.' } else { throw 'Aucune sortie audio.' } }
     [Sdk.Audio]::Couper($flux, $n -lt 1000)
     if ($flux) { $q = 'Micro' } else { $q = 'Son' }
-    if ($n -lt 1000) { $script:retour = "$q coupe" } else { $script:retour = "$q active" }
+    if ($n -lt 1000) { $script:retour = "$q coupé" } else { $script:retour = "$q activé" }
     Lire-Son
 }
 function Lire-Son {
@@ -365,7 +365,7 @@ $commandes = @{
     'bureau'      = { Raccourci 'win+d' }
     'capture'     = { Raccourci 'win+shift+s' }
     'taches'      = { Raccourci 'ctrl+shift+esc' }
-    'verrouiller' = { if (-not [Sdk.Win]::LockWorkStation()) { throw 'Windows a refuse le verrouillage.' } }
+    'verrouiller' = { if (-not [Sdk.Win]::LockWorkStation()) { throw 'Windows a refusé le verrouillage.' } }
 }
 # Une suite est un texte : une etape par ligne, « type:valeur » ou « pause:millisecondes »
 function Lire-Suite([string]$texte) {
@@ -494,7 +494,7 @@ function Verifier-Config([string]$texte) {
             if ($b.id -cnotmatch '^[a-z0-9]{2,20}\z' -or $b.nom.Length -gt 40 -or $b.valeur.Length -gt 4000) { throw 'Touche invalide.' }
             if ($b.couleur -cnotmatch '^#[0-9a-f]{6}\z') { throw 'Couleur invalide.' }
             $ok = Test-Action $b.type $b.valeur
-            if (-not $ok) { throw "L'action de la touche $($b.nom) est invalide." }
+            if (-not $ok) { throw "L'action de la touche « $($b.nom) » est invalide." }
         }
     }
     if ($null -ne $c.deezer) {
@@ -567,6 +567,23 @@ if ([int]$script:config.maj -lt 3) {
         Copy-Item $fichier (Join-Path $ici 'touches-avant-maj.json') -Force
         [IO.File]::WriteAllText($fichier, $t, $utf8)
     } catch { Write-Host "Les nouveaux raccourcis n'ont pas pu etre ajoutes : $($_.Exception.Message)"; Adopter $avant }
+}
+
+# Version 4 des touches : ajoute la page Outils
+if ([int]$script:config.maj -lt 4) {
+    $avant = $script:configTexte
+    try {
+        $c = $avant | ConvertFrom-Json
+        $n = @(([IO.File]::ReadAllText((Join-Path $ici 'touches-depart.json'), $utf8) | ConvertFrom-Json).pages | Where-Object { $_.nom -eq 'Outils' })[0]
+        $pages = @($c.pages)
+        if ($n -and $pages.Count -lt 8 -and -not ($pages | Where-Object { $_.nom -eq 'Outils' })) { $pages += $n }
+        $c.pages = $pages
+        $c | Add-Member -NotePropertyName maj -NotePropertyValue 4 -Force
+        $t = ConvertTo-Json -InputObject $c -Depth 8
+        Adopter $t
+        Copy-Item $fichier (Join-Path $ici 'touches-avant-maj.json') -Force
+        [IO.File]::WriteAllText($fichier, $t, $utf8)
+    } catch { Noter "La page Outils n'a pas pu etre ajoutee : $($_.Exception.Message)"; Adopter $avant }
 }
 
 # ---------- Cle secrete, creee au premier lancement ----------
@@ -869,7 +886,7 @@ function Traiter($client, [string]$premiere, [string]$corps) {
         'GET /icone.png' { Repondre-Fichier $client 'image/png' 'icone.png'; return }
     }
     if ($params -cnotmatch '[?&]k=([a-z0-9]+)(&|\z)' -or $Matches[1] -cne $cle) {
-        Repondre $client '403 Forbidden' 'text/plain' 'Adresse incomplete ou ancienne : scanne le code affiche sur le PC.'; return
+        Repondre $client '403 Forbidden' 'text/plain' 'Adresse incomplète ou ancienne : scanne le code affiché sur le PC.'; return
     }
     if ('GET /editer', 'GET /infos', 'POST /config', 'GET /deezer/lien', 'POST /demarrage', 'POST /parefeu', 'GET /diagnostic' -ccontains $route) {
         if (-not [Net.IPAddress]::IsLoopback($client.Client.RemoteEndPoint.Address)) {
@@ -890,7 +907,7 @@ function Traiter($client, [string]$premiere, [string]$corps) {
         }
         'POST /demarrage' {
             try { Regler-Demarrage ((Lire-Param $params 'actif') -eq '1'); Repondre $client '200 OK' 'text/plain' 'ok' }
-            catch { Repondre $client '500 Internal Server Error' 'text/plain' "Reglage impossible : $($_.Exception.Message)" }
+            catch { Repondre $client '500 Internal Server Error' 'text/plain' "Réglage impossible : $($_.Exception.Message)" }
             return
         }
         'POST /parefeu' {
@@ -899,7 +916,7 @@ function Traiter($client, [string]$premiere, [string]$corps) {
             return
         }
         'GET /diagnostic' {
-            $w = Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue
+            $w = $null; try { $w = Get-CimInstance Win32_OperatingSystem } catch { }
             $l = @("Stream Deck iPad, version $numero", "$($w.Caption) $($w.Version), PowerShell $($PSVersionTable.PSVersion)",
                 "Pare-feu : $($etat.parefeu). Son precis : $sonOk (volume $($etat.volume), micro $($etat.micro)). Lancement avec Windows : $(Test-Demarrage), sans fenetre : $cache.",
                 "Reseaux : $(@($etat.ips).Count). Applis : $(@($etat.apps).Count). Deezer installe : $([bool](Trouver-App 'Deezer*')). Derniere relance Deezer : $($etat.relance).",
@@ -928,7 +945,7 @@ function Traiter($client, [string]$premiere, [string]$corps) {
         }
         'POST /son' {
             $qui = Lire-Param $params 'cible'; $v = Lire-Param $params 'volume'; $q = Lire-Param $params 'muet'
-            if (-not $sonOk) { Repondre $client '500 Internal Server Error' 'text/plain' "Le reglage du son n'est pas disponible."; return }
+            if (-not $sonOk) { Repondre $client '500 Internal Server Error' 'text/plain' "Le réglage du son n'est pas disponible."; return }
             if (($v -and $v -notmatch '^\d{1,3}\z') -or ($q -and $q -notmatch '^[01]\z') -or (-not $v -and -not $q)) { Repondre $client '400 Bad Request' 'text/plain' 'Volume invalide.'; return }
             try {
                 if ($qui -ceq 'pc') {
@@ -941,7 +958,7 @@ function Traiter($client, [string]$premiere, [string]$corps) {
                     [Sdk.Audio]::ReglerAppli($ids, $n, $q -eq '1')
                 }
                 Repondre $client '200 OK' 'text/plain' 'ok'
-            } catch { Repondre $client '500 Internal Server Error' 'text/plain' "Volume non change : $($_.Exception.Message)" }
+            } catch { Repondre $client '500 Internal Server Error' 'text/plain' "Volume non changé : $($_.Exception.Message)" }
             return
         }
         'POST /sortie' {
@@ -956,12 +973,12 @@ function Traiter($client, [string]$premiere, [string]$corps) {
             $etat.demande = [int]$v; Repondre $client '200 OK' 'text/plain' 'ok'; return
         }
         'POST /minuteur-fini' {
-            if ($zone) { try { $zone.ShowBalloonTip(8000, 'Minuteur termine', 'Le minuteur de ton iPad est arrive a zero.', 'Info') } catch { } }
+            if ($zone) { try { $zone.ShowBalloonTip(8000, 'Minuteur terminé', 'Le minuteur de ton iPad est arrivé à zéro.', 'Info') } catch { } }
             Repondre $client '200 OK' 'text/plain' 'ok'; return
         }
         'POST /maj' {
             try { Installer-Maj; Repondre $client '200 OK' 'text/plain' 'ok' }
-            catch { Repondre $client '500 Internal Server Error' 'text/plain' "Mise a jour impossible : $($_.Exception.Message)" }
+            catch { Repondre $client '500 Internal Server Error' 'text/plain' "Mise à jour impossible : $($_.Exception.Message)" }
             return
         }
         'GET /pochette' {
@@ -998,7 +1015,7 @@ function Traiter($client, [string]$premiere, [string]$corps) {
                 $t = ConvertTo-Json -InputObject $c -Depth 8
                 Adopter $t; [IO.File]::WriteAllText($fichier, $t, $utf8)
                 Repondre $client '200 OK' 'text/plain' 'ok'
-            } catch { Repondre $client '400 Bad Request' 'text/plain' "Non enregistre : $($_.Exception.Message)" }
+            } catch { Repondre $client '400 Bad Request' 'text/plain' "Non enregistré : $($_.Exception.Message)" }
             return
         }
         'GET /deezer/contenu' {
@@ -1028,7 +1045,7 @@ function Traiter($client, [string]$premiere, [string]$corps) {
                 Move-Item $tmp $fichier -Force
                 Adopter $corps
                 Repondre $client '200 OK' 'text/plain' $script:version
-            } catch { Repondre $client '400 Bad Request' 'text/plain' "Non enregistre : $($_.Exception.Message)" }
+            } catch { Repondre $client '400 Bad Request' 'text/plain' "Non enregistré : $($_.Exception.Message)" }
             return
         }
     }
@@ -1099,7 +1116,7 @@ try {
     $img = New-Object Drawing.Bitmap (New-Object Drawing.Bitmap (Join-Path $ici 'icone.png')), 32, 32
     $zone.Icon = [Drawing.Icon]::FromHandle($img.GetHicon()); $zone.Text = 'Stream Deck iPad'
     $menu = New-Object Windows.Forms.ContextMenuStrip
-    $menu.Items.Add('Regler les touches').add_Click({ try { Start-Process $editeur } catch { } })
+    $menu.Items.Add('Régler les touches').add_Click({ try { Start-Process $editeur } catch { } })
     $menu.Items.Add('Relancer').add_Click({ $script:relancer = $true })
     $menu.Items.Add('Quitter').add_Click({ $script:quitter = $true })
     $zone.ContextMenuStrip = $menu
@@ -1145,7 +1162,9 @@ try {
                         if ($tete -match '(?im)^Content-Length: *(\d{1,6})\r?$') { $long = [int]$Matches[1] }
                         if ($tout.Length -ge $fin + 4 + $long) {
                             $fini = $true
-                            Traiter $a.client ($tete -split "`r`n")[0] $utf8.GetString($tout, $fin + 4, $long)
+                            try { Traiter $a.client ($tete -split "`r`n")[0] $utf8.GetString($tout, $fin + 4, $long) }
+                            catch [IO.IOException] { }
+                            catch { Noter "Demande en erreur : $($_.Exception.Message)"; Repondre $a.client '500 Internal Server Error' 'text/plain' 'Erreur sur le PC, notée dans le journal.' }
                         }
                     }
                     if ($tout.Length -gt 400000) { $fini = $true }
@@ -1163,7 +1182,7 @@ try {
             if (-not $d.tache.IsCompleted) { continue }
             $taches.Remove($d)
             try {
-                if ($d.tache.IsFaulted -or $d.tache.IsCanceled) { Repondre $d.client '502 Bad Gateway' 'text/plain' 'Deezer ne repond pas.' }
+                if ($d.tache.IsFaulted -or $d.tache.IsCanceled) { Repondre $d.client '502 Bad Gateway' 'text/plain' 'Deezer ne répond pas.' }
                 elseif ($d.tache.Result -is [Net.Http.HttpResponseMessage]) {
                     $rep = $d.tache.Result; $adresse = [string]$rep.RequestMessage.RequestUri; $rep.Dispose()
                     Repondre $d.client '200 OK' 'text/plain' $adresse

@@ -28,6 +28,44 @@ button, input, select { font: inherit; color: inherit; }
 .touche.appui svg, .touche.appui span { color: #101317; }
 .touche.rate { background: #8c3a2c; }
 .touche.vide { background: #161a20; }
+  .touche img { width: 46%; max-width: 68px; height: auto; flex: none; pointer-events: none; }
+.touche.allumee { background: #4a2a26; }
+.touche.arme { background: #a33a2a; }
+.touche .reste { font-size: 34px; font-weight: 300; color: var(--c); font-variant-numeric: tabular-nums; }
+.horsligne #grille, .horsligne #musique, .horsligne #pc { opacity: .4; }
+#pc { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-content: start; }
+.bloc { background: #1e242c; border-radius: 18px; padding: 16px 18px; min-width: 0; }
+.bloc h3 { margin: 0 0 10px; font-size: 16px; font-weight: 600; color: #98a2b0; }
+.mesure { display: flex; align-items: center; gap: 14px; padding: 7px 0; }
+.mesure span { width: 92px; flex: none; color: #98a2b0; }
+.mesure svg { flex: 1; min-width: 0; height: 46px; }
+.mesure b { width: 64px; text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; }
+.infos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.infos p { margin: 0; color: #98a2b0; font-size: 14px; }
+.infos b { display: block; color: #eef1f5; font-size: 20px; font-weight: 500; margin-top: 3px; }
+.son { padding: 7px 0; }
+.son div { display: flex; align-items: center; gap: 10px; }
+.son p { margin: 0; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.son button, .sortie { border: 0; border-radius: 10px; background: #2a323d; min-height: 40px; padding: 0 14px; touch-action: manipulation; }
+.son button.coupe { background: #8c3a2c; }
+.sortie { display: block; width: 100%; text-align: left; margin-top: 8px; padding: 10px 14px; }
+.sortie.active { background: #5ec4b3; color: #101317; font-weight: 600; }
+input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 40px; margin: 0; background: transparent; }
+input[type=range]::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: #39434f; }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 30px; height: 30px; margin-top: -11px; border-radius: 50%; background: #5ec4b3; }
+#repos { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 5; background: #000; color: #8a919c; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+#repos div { font-size: min(26vw, 40vh); font-weight: 200; line-height: 1; color: #c3c9d2; font-variant-numeric: tabular-nums; }
+#repos p { margin: 14px 24px 0; font-size: 24px; text-align: center; min-height: 1.3em; }
+#alarme { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 6; border: 0; background: #f0a860; color: #101317; font-size: 44px; font-weight: 600; animation: alarme 1s steps(2) infinite; }
+@keyframes alarme { 50% { background: #f07a6a; } }
+textarea { display: block; width: 100%; margin-top: 6px; padding: 10px; border: 1px solid #3a4452; border-radius: 8px; background: #101317; color: #eef1f5; font: 16px inherit; font-family: inherit; min-height: 90px; resize: vertical; }
+.etape { display: flex; gap: 6px; margin-bottom: 8px; }
+.etape select, .etape input { flex: 1; min-width: 0; height: 38px; border: 1px solid #3a4452; border-radius: 8px; background: #101317; padding: 0 6px; font-size: 14px; }
+.etape button { border: 0; border-radius: 8px; background: #2f3947; width: 34px; flex: none; }
+.ligne .etoile { width: 44px; height: 44px; padding: 11px; border-radius: 10px; color: #98a2b0; flex: none; }
+.ligne .etoile.oui { color: #f0a860; }
+.ligne .etoile.oui svg { fill: currentColor; }
+.ligne img.rond { border-radius: 50%; }
 #pages { display: flex; gap: 6px; padding-top: 14px; overflow-x: auto; flex: none; }
 #pages button:first-child { margin-left: auto; }
 #pages button:last-child { margin-right: auto; }
@@ -41,8 +79,8 @@ button, input, select { font: inherit; color: inherit; }
 #titre { font-size: 22px; font-weight: 600; line-height: 1.25; max-height: 2.5em; overflow: hidden; }
 #artiste { color: #98a2b0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 1.3em; }
 #temps { display: flex; align-items: center; gap: 10px; color: #98a2b0; font-size: 13px; }
-#jauge { flex: 1; height: 5px; border-radius: 3px; background: #2a323d; overflow: hidden; }
-#jauge div { height: 100%; width: 0; background: #b493f5; }
+#jauge { flex: 1; height: 6px; border-radius: 3px; background: #2a323d; background-clip: content-box; padding: 14px 0; box-sizing: content-box; touch-action: none; }
+#jauge div { height: 6px; border-radius: 3px; width: 0; background: #b493f5; }
 .cmds { display: flex; justify-content: center; align-items: center; gap: 12px; }
 .cmds button { width: 58px; height: 58px; padding: 16px; border: 0; border-radius: 50%; background: #1e242c; touch-action: manipulation; }
 .cmds button.grand { width: 72px; height: 72px; padding: 21px; background: #b493f5; color: #101317; }
@@ -52,8 +90,8 @@ button, input, select { font: inherit; color: inherit; }
 #recherche { display: flex; gap: 10px; margin: 0; }
 #recherche input { flex: 1; min-width: 0; height: 48px; padding: 0 16px; border: 1px solid #3a4452; border-radius: 12px; background: #181d24; font-size: 18px; -webkit-appearance: none; -webkit-user-select: text; user-select: text; }
 #recherche button, #onglets button, #tete button { border: 0; border-radius: 12px; background: #2a323d; height: 48px; padding: 0 18px; touch-action: manipulation; }
-#onglets { display: flex; gap: 8px; }
-#onglets button { height: 42px; padding: 0 16px; background: none; color: #98a2b0; }
+#onglets { display: flex; gap: 4px; overflow-x: auto; flex: none; }
+#onglets button { height: 42px; padding: 0 13px; flex: none; white-space: nowrap; background: none; color: #98a2b0; }
 #onglets button.active { background: #2a323d; color: #eef1f5; }
 #tete { display: flex; align-items: center; gap: 12px; }
 #tete b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -68,6 +106,7 @@ button, input, select { font: inherit; color: inherit; }
 .ligne > svg { width: 22px; height: 22px; color: #98a2b0; flex: none; }
 .vide-liste { color: #98a2b0; padding: 24px 8px; line-height: 1.5; }
 @media (orientation: portrait) {
+  #pc { grid-template-columns: minmax(0, 1fr); }
   #musique { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   #encours { display: grid; grid-template-columns: 200px minmax(0, 1fr); column-gap: 20px; text-align: left; align-content: center; }
   #pochette { width: 200px; margin: 0; grid-row: 1 / 6; }
@@ -85,7 +124,7 @@ label > input, label > select { display: block; width: 100%; margin-top: 6px; he
 .choix { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 16px; }
 .choix button { width: 40px; height: 40px; padding: 8px; border: 2px solid transparent; border-radius: 8px; background: #252c36; }
 .choix button.active { border-color: #eef1f5; }
-.choix svg { width: 100%; height: 100%; display: block; }
+.choix svg, .choix img { width: 100%; height: 100%; display: block; }
 .modifs { display: flex; gap: 14px; margin-bottom: 14px; }
 .modifs label { margin: 0; color: #eef1f5; }
 .bouton { height: 40px; border: 0; border-radius: 8px; padding: 0 16px; background: #2f3947; cursor: pointer; margin: 0 8px 8px 0; }
@@ -117,6 +156,7 @@ section { margin-bottom: 26px; }
         <div id="liste"></div>
       </div>
     </div>
+    <div id="pc" hidden></div>
     <div id="pages"></div>
   </main>
   <aside id="panneau"></aside>
@@ -128,13 +168,16 @@ section { margin-bottom: 26px; }
   var edition = location.pathname === '/editer';
   document.body.className = edition ? 'edition' : 'ipad';
   var cle = (/[?&]k=([a-z0-9]+)/.exec(location.search) || [])[1] || '';
-  var config = null, version = null, page = 0, choisi = -1, app = null, majPrete = 0, numero = 0, modeles = [], infos = { apps: [], adresses: [], sorties: [] };
+  var config = null, version = null, page = 0, choisi = -1, app = null, majPrete = 0, numero = 0, modeles = [], etatPc = {}, vuePc = false, historique = [], infos = { apps: [], adresses: [], sorties: [] };
   var COULEURS = ['#8fa3bd', '#5ec4b3', '#6fa8ff', '#b493f5', '#f08fb8', '#f07a6a', '#f0a860', '#a5cf6b'];
   var COMMANDES = [['deezer', 'Ouvrir Deezer', 'music'], ['vscode', 'Ouvrir VS Code', 'code-xml'], ['lecture', 'Lecture / pause', 'play'],
     ['precedent', 'Titre précédent', 'skip-back'], ['suivant', 'Titre suivant', 'skip-forward'], ['muet', 'Couper le son', 'volume-x'],
     ['son-moins', 'Baisser le son', 'volume-1'], ['son-plus', 'Monter le son', 'volume-2'], ['audio-suivant', 'Sortie audio suivante', 'headphones'], ['explorateur', 'Mes fichiers', 'folder'],
     ['bureau', 'Afficher le bureau', 'monitor'], ['capture', 'Capture d’écran', 'camera'], ['taches', 'Gestionnaire des tâches', 'activity'],
-    ['verrouiller', 'Verrouiller le PC', 'lock']];
+    ['verrouiller', 'Verrouiller le PC', 'lock'], ['micro', 'Couper le micro', 'mic'], ['calculatrice', 'Ouvrir la calculatrice', 'calculator'],
+    ['bloc-notes', 'Ouvrir le bloc-notes', 'file-text'], ['ecran-noir', 'Éteindre l’écran', 'eye-off'], ['veille', 'Mettre en veille', 'moon'],
+    ['redemarrer', 'Redémarrer le PC', 'refresh-cw'], ['eteindre', 'Éteindre le PC', 'power'], ['annuler-arret', 'Annuler l’arrêt', 'undo-2']];
+  var PRUDENCE = ['veille', 'redemarrer', 'eteindre'];
   var TOUCHES = 'A B C D E F G H I J K L M N O P Q R S T U V W X Y Z 0 1 2 3 4 5 6 7 8 9 F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 Entrée Échap Espace Tab Retour Suppr Haut Bas Gauche Droite Début Fin PagePréc PageSuiv Pavé+ Pavé− Point'.split(' ');
   var CODES = { 'Entrée': 'enter', 'Échap': 'esc', 'Espace': 'space', 'Tab': 'tab', 'Retour': 'backspace', 'Suppr': 'delete', 'Haut': 'up', 'Bas': 'down', 'Gauche': 'left', 'Droite': 'right', 'Début': 'home', 'Fin': 'end', 'PagePréc': 'pageup', 'PageSuiv': 'pagedown', 'Pavé+': 'numplus', 'Pavé−': 'numminus', 'Point': 'period' };
 
@@ -162,7 +205,9 @@ section { margin-bottom: 26px; }
       return r.text().then(function (x) { if (!r.ok) { var e = new Error(x); e.serveur = true; throw e; } return x; });
     }).finally(function () { clearTimeout(t); });
   }
-  function dire(e) { message(e.serveur ? e.message : 'PC injoignable, nouvel essai…', true); }
+  function dire(e) {
+    message(e.serveur ? e.message : 'PC injoignable, nouvel essai…', true);
+  }
 
   /* ---------- Affichage ---------- */
   function dessiner() {
@@ -170,14 +215,16 @@ section { margin-bottom: 26px; }
     if (page >= config.pages.length) { page = config.pages.length - 1; }
     var g = $('grille'); g.textContent = '';
     for (var i = 0; i < 15; i++) { g.append(tuile(config.pages[page].boutons[i], i)); }
+    if (!edition) { eclairer(); battre(); }
     var p = $('pages'); p.textContent = '';
     if (majPrete) { p.append(el('button', { className: 'maj', textContent: 'Mettre à jour', onclick: installer })); }
     {
       config.pages.forEach(function (pg, n) {
-        p.append(el('button', { textContent: pg.nom, className: n === page && !musique ? 'active' : '', onclick: function () { page = n; voirMusique(false); choisi = -1; dessiner(); panneau(); } }));
+        p.append(el('button', { textContent: pg.nom, className: n === page && !musique && !vuePc ? 'active' : '', onclick: function () { page = n; voirMusique(false); voirPc(false); choisi = -1; dessiner(); panneau(); } }));
       });
     }
-    if (!edition) { p.append(el('button', { textContent: 'Musique', className: musique ? 'active' : '', onclick: function () { voirMusique(true); dessiner(); } })); }
+    if (!edition) { p.append(el('button', { textContent: 'Musique', className: musique ? 'active' : '', onclick: function () { voirPc(false); voirMusique(true); dessiner(); } }));
+      p.append(el('button', { textContent: 'PC', className: vuePc ? 'active' : '', onclick: function () { voirMusique(false); voirPc(true); dessiner(); } })); }
     if (edition && config.pages.length < 8) {
       p.append(el('button', { textContent: '+ Page', onclick: function () {
         config.pages.push({ nom: 'Page ' + (config.pages.length + 1), boutons: Array(15).fill(null) });
@@ -191,15 +238,138 @@ section { margin-bottom: 26px; }
   }
   function tuile(b, i) {
     var t = el('button', { className: 'touche' + (b ? '' : ' vide') });
-    if (b) { t.style.setProperty('--c', b.couleur); t.append(icone(b.icone), el('span', { textContent: b.nom })); }
+    if (b) { t.style.setProperty('--c', b.couleur); t.append(dessin(b), el('span', { textContent: b.nom })); t.dataset.id = b.id; }
     if (edition) { modifier(t, b, i); }
     else if (b) { appuyer(t, b); } else { t.disabled = true; }
     return t;
   }
+  function dessin(b, appli) {
+    if (b.icone !== 'app') { return icone(b.icone); }
+    var i = el('img', { alt: '', src: '/icone-app/' + (appli ? 'choix?app=' + encodeURIComponent(appli) + '&' : b.id + '?') + 'k=' + cle });
+    i.onerror = function () { i.replaceWith(icone('app-window')); };
+    return i;
+  }
+  function eclairer() {
+    // Le micro et le son restent allumés en rouge tant qu'ils sont coupés
+    Array.prototype.forEach.call($('grille').children, function (t) {
+      var b = t.touche; if (!b || b.type !== 'commande') { return; }
+      t.classList.toggle('allumee', (b.valeur === 'muet' && etatPc.muet === true) || (b.valeur === 'micro' && etatPc.micro === false));
+    });
+  }
+
+  /* ---------- Minuteurs, gardés sur l'iPad ---------- */
+  var minuteurs = {}; try { minuteurs = JSON.parse(localStorage.getItem('minuteurs')) || {}; } catch (e) {}
+  function garder() { try { localStorage.setItem('minuteurs', JSON.stringify(minuteurs)); } catch (e) {} }
+  function battre() {
+    var t = Date.now();
+    Object.keys(minuteurs).forEach(function (id) {
+      if (t < minuteurs[id].fin) { return; }
+      var nom = minuteurs[id].nom, vieux = t - minuteurs[id].fin > 600000; delete minuteurs[id]; garder();
+      if (vieux) { return; }
+      reveiller(); var a = el('button', { id: 'alarme', textContent: nom + ' : terminé', onclick: function () { a.remove(); } });
+      if ($('alarme')) { $('alarme').remove(); } document.body.append(a);
+      appel('POST', '/minuteur-fini').catch(function () {});
+    });
+    Array.prototype.forEach.call($('grille').children, function (x) {
+      var b = x.touche; if (!b || b.type !== 'minuteur') { return; }
+      var m = minuteurs[b.id], r = x.querySelector('.reste');
+      if (m && !r) { r = el('div', { className: 'reste' }); x.firstChild.replaceWith(r); }
+      if (!m && r) { r.replaceWith(dessin(b)); }
+      if (m) { r.textContent = mmss(Math.ceil((m.fin - t) / 1000)); }
+    });
+  }
+
+  /* ---------- Écran de repos ---------- */
+  var dernierGeste = Date.now();
+  function reveiller() { dernierGeste = Date.now(); if ($('repos')) { $('repos').remove(); } }
+  function repos() {
+    var n = config && typeof config.repos === 'number' ? config.repos : 10;
+    if (!$('repos') && n > 0 && Date.now() - dernierGeste > n * 60000 && !Object.keys(minuteurs).length && document.activeElement !== $('q')) {
+      var r = el('div', { id: 'repos' }, [el('div'), el('p'), el('p')]);
+      r.onclick = function (e) { e.stopPropagation(); reveiller(); }; document.body.append(r);
+    }
+    if ($('repos')) {
+      var d = new Date(), z = $('repos').children;
+      z[0].textContent = $('heure').textContent;
+      z[1].textContent = d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+      z[2].textContent = media && media.joue ? '♪ ' + media.titre + (media.artiste ? ' · ' + media.artiste : '') : '';
+      // Léger déplacement pour ne pas marquer l'écran
+      $('repos').style.transform = 'translate(' + (d.getMinutes() % 5 - 2) * 6 + 'px,' + (d.getMinutes() % 3 - 1) * 8 + 'px)';
+    }
+  }
+
+  /* ---------- Vue PC : mesures et son ---------- */
+  var courbes = { cpu: [], ram: [], gpu: [] }, tourSon = 0, glisse = 0;
+  function debit(o) { return o >= 1e6 ? (o / 1e6).toFixed(1).replace('.', ',') + ' Mo/s' : Math.round((o || 0) / 1000) + ' ko/s'; }
+  function duree(m) { var j = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60); return (j ? j + ' j ' : '') + (h || j ? h + ' h ' : '') + m % 60 + ' min'; }
+  function noterMesures() { Object.keys(courbes).forEach(function (n) { courbes[n].push(typeof etatPc[n] === 'number' ? etatPc[n] : null); if (courbes[n].length > 120) { courbes[n].shift(); } }); }
+  function voirPc(oui) {
+    vuePc = oui; $('pc').hidden = !oui; $('grille').hidden = oui || musique;
+    if (oui) { if (!$('pc').firstChild) { batirPc(); } majPc(); lireSon(); }
+  }
+  function batirPc() {
+    var m = el('div', { className: 'bloc' }, [el('h3', { textContent: 'Activité, sur deux minutes' })]);
+    [['cpu', 'Processeur', '#6fa8ff'], ['ram', 'Mémoire', '#b493f5'], ['gpu', 'Graphique', '#5ec4b3']].forEach(function (c) {
+      var g = document.createElement('div'); g.innerHTML = '<svg viewBox="0 0 119 100" preserveAspectRatio="none"><path fill="' + c[2] + '" fill-opacity=".18"/><path fill="none" stroke="' + c[2] + '" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>';
+      m.append(el('div', { className: 'mesure', id: 'm-' + c[0] }, [el('span', { textContent: c[1] }), g.firstChild, el('b')]));
+    });
+    $('pc').append(m, el('div', { className: 'bloc', id: 'son' }, [el('h3', { textContent: 'Son' })]), el('div', { className: 'bloc' }, [el('div', { className: 'infos', id: 'infos' })]), el('div', { className: 'bloc', id: 'sorties' }, [el('h3', { textContent: 'Sortie audio' })]));
+  }
+  function majPc() {
+    Object.keys(courbes).forEach(function (n) {
+      var l = courbes[n], b = $('m-' + n), d = '', debut = -1; if (!b) { return; }
+      l.forEach(function (v, i) { if (v === null) { return; } var x = 119 - (l.length - 1 - i); if (debut < 0) { debut = x; } d += (d ? 'L' : 'M') + x + ' ' + (98 - v * .96); });
+      var p = b.querySelectorAll('path'); p[1].setAttribute('d', d); p[0].setAttribute('d', d ? d + 'L119 100L' + debut + ' 100Z' : '');
+      b.lastChild.textContent = typeof etatPc[n] === 'number' ? etatPc[n] + ' %' : '--';
+    });
+    var z = $('infos'); z.textContent = '';
+    [['Réception', debit(etatPc.descente)], ['Envoi', debit(etatPc.montee)], ['Libre sur C', typeof etatPc.disque === 'number' ? etatPc.disque + ' Go' : '--'], ['Allumé depuis', duree(etatPc.allume || 0)]]
+      .concat(typeof etatPc.batterie === 'number' ? [['Batterie', etatPc.batterie + ' %' + (etatPc.secteur ? ', branché' : '')]] : [])
+      .forEach(function (x) { z.append(el('p', {}, [x[0], el('b', { textContent: x[1] })])); });
+  }
+  function reglette(nom, volume, muet, cible) {
+    var dernier = 0, prevu = null, m = !!muet;
+    function dire1(v) { appel('POST', '/son?cible=' + encodeURIComponent(cible) + '&' + v).catch(dire); }
+    var v = el('b', { textContent: volume + ' %' }), i = el('input', { type: 'range', min: 0, max: 100, value: volume });
+    i.setAttribute('aria-label', 'Volume : ' + nom);
+    i.oninput = function () {
+      glisse = Date.now(); v.textContent = i.value + ' %'; clearTimeout(prevu);
+      prevu = setTimeout(function () { dernier = Date.now(); m = false; b.className = ''; b.textContent = 'Couper'; dire1('volume=' + i.value + '&muet=0'); }, Math.max(0, 90 - (Date.now() - dernier)));
+    };
+    var b = el('button', { textContent: m ? 'Rétablir' : 'Couper', className: m ? 'coupe' : '', onclick: function () { m = !m; b.textContent = m ? 'Rétablir' : 'Couper'; b.className = m ? 'coupe' : ''; glisse = Date.now(); dire1('muet=' + (m ? 1 : 0)); } });
+    return el('div', { className: 'son' }, [el('div', {}, [el('p', { textContent: nom }), v, b]), i]);
+  }
+  function lireSon(force) {
+    if (force) { glisse = 0; }
+    if (!vuePc || Date.now() - glisse < 1500) { return; }
+    appel('GET', '/son').then(function (x) {
+      if (Date.now() - glisse < 1500 || x === lireSon.x) { return; } lireSon.x = x;
+      var s = JSON.parse(x), z = $('son'), o = $('sorties'); z.textContent = ''; z.append(el('h3', { textContent: 'Son' }));
+      if (!s.disponible || typeof s.volume !== 'number') { z.append(el('p', { className: 'aide', textContent: s.disponible ? 'Aucune sortie audio branchée.' : 'Le réglage du son n’est pas disponible sur ce PC.' })); }
+      else { z.append(reglette('Volume du PC', s.volume, s.muet, 'pc')); s.applis.forEach(function (a) { z.append(reglette(a.nom, a.volume, a.muet, a.id)); }); }
+      o.textContent = ''; o.append(el('h3', { textContent: 'Sortie audio' })); o.hidden = !s.sorties.length;
+      s.sorties.forEach(function (a) { o.append(el('button', { className: 'sortie' + (a.defaut ? ' active' : ''), textContent: a.nom, onclick: function () { lireSon.x = ''; appel('POST', '/sortie?id=' + encodeURIComponent(a.id)).then(function (t) { message(t); lireSon(true); }).catch(dire); } })); });
+    }).catch(function () {});
+  }
+
   function appuyer(t, b) {
+    t.touche = b;
+    if (b.type === 'minuteur') {
+      t.onclick = function () { if (minuteurs[b.id]) { delete minuteurs[b.id]; } else { minuteurs[b.id] = { nom: b.nom, fin: Date.now() + Number(b.valeur) * 60000 }; } garder(); battre(); };
+      return;
+    }
+    if (b.type === 'commande' && PRUDENCE.indexOf(b.valeur) >= 0) {
+      t.onclick = function () {
+        var s = t.querySelector('span'); clearTimeout(t.arme);
+        function calmer() { t.classList.remove('arme'); s.textContent = b.nom; }
+        if (t.classList.contains('arme')) { calmer(); appel('POST', '/action/' + b.id).then(function () { message('C’est demandé'); }).catch(dire); return; }
+        t.classList.add('arme'); s.textContent = 'Toucher encore'; t.arme = setTimeout(calmer, 3000);
+      };
+      return;
+    }
     var attente = null, tenu = false, repete = b.type === 'commande' && /^son-/.test(b.valeur);
     function envoyer() {
-      return appel('POST', '/action/' + b.id).then(function (x) { if (x !== 'ok') { message(x); } }).catch(function (e) {
+      return appel('POST', '/action/' + b.id).then(function (x) { if (x !== 'ok') { message(x); } if (b.valeur === 'micro' || b.valeur === 'muet') { setTimeout(rafraichir, 150); } }).catch(function (e) {
         tenu = false; dire(e); t.classList.add('rate'); setTimeout(function () { t.classList.remove('rate'); }, 500);
       });
     }
@@ -216,9 +386,9 @@ section { margin-bottom: 26px; }
   }
 
   /* ---------- Musique ---------- */
-  var musique = false, media = null, mediaLu = 0, attendu = null, onglet = 'miennes', demande = 0, bibli = false;
+  var clic = null, musique = false, media = null, mediaLu = 0, attendu = null, onglet = 'miennes', demande = 0, bibli = false;
   function voirMusique(oui) {
-    musique = oui; $('musique').hidden = !oui; $('grille').hidden = oui;
+    musique = oui; $('musique').hidden = !oui; $('grille').hidden = oui || vuePc;
     if (oui) { afficherMedia(); if (!bibli) { bibli = true; choisirOnglet('miennes'); } }
   }
   function mmss(s) { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
@@ -255,7 +425,7 @@ section { margin-bottom: 26px; }
     });
   }
   function jouer(genre, id, nom) {
-    attendu = { nom: nom, avant: media && media.titre, fin: Date.now() + 15000 };
+    attendu = { nom: nom, avant: media && media.titre, fin: Date.now() + 28000 };
     message('Lancement de « ' + nom + ' »…');
     appel('POST', '/deezer/jouer?genre=' + genre + '&id=' + id).catch(function (e) { attendu = null; dire(e); });
   }
@@ -278,10 +448,22 @@ section { margin-bottom: 26px; }
     });
   }
   function vide(t) { $('liste').append(el('div', { className: 'vide-liste', textContent: t })); }
-  function ligne(image, titre, detail, symbole, action) {
+  function favori(genre, id) { return ((config.deezer || {}).favoris || []).some(function (f) { return f.type === genre && String(f.id) === String(id); }); }
+  function ligne(image, titre, detail, symbole, action, garde) {
     var i = /^https:\/\//.test(image || '') ? el('img', { src: image, alt: '', loading: 'lazy' }) : el('div', { className: 'sansimage' });
-    if (i.className) { i.style.flex = 'none'; }
-    $('liste').append(el('button', { className: 'ligne', onclick: action }, [i, el('div', {}, [el('p', { textContent: titre }), el('p', { textContent: detail })]), icone(symbole)]));
+    if (i.className) { i.style.flex = 'none'; } else { i.onerror = function () { i.replaceWith(el('div', { className: 'sansimage', style: 'flex:none' })); }; }
+    if (garde && garde.rond) { i.classList.add('rond'); }
+    var l = el('button', { className: 'ligne', onclick: action }, [i, el('div', {}, [el('p', { textContent: titre }), el('p', { textContent: detail })]), icone(symbole)]);
+    if (garde && garde.genre) {
+      var e = el('span', { className: 'etoile' + (favori(garde.genre, garde.id) ? ' oui' : '') }, [icone('star')]);
+      e.setAttribute('role', 'button'); e.setAttribute('aria-label', 'Garder dans Mes playlists');
+      e.onclick = function (ev) {
+        ev.stopPropagation(); var oui = !e.classList.contains('oui'); e.classList.toggle('oui', oui);
+        appel('POST', '/deezer/favori?genre=' + garde.genre + '&id=' + garde.id + '&oui=' + (oui ? 1 : 0) + '&nom=' + encodeURIComponent(titre.slice(0, 60))).then(function () { message(oui ? 'Ajouté à Mes playlists' : 'Retiré de Mes playlists'); }).catch(function (x) { e.classList.toggle('oui', !oui); dire(x); });
+      };
+      l.insertBefore(e, l.lastChild);
+    }
+    $('liste').append(l);
   }
   function titres(liste, image) {
     liste.forEach(function (t) {
@@ -292,7 +474,7 @@ section { margin-bottom: 26px; }
   function groupe(genre, g) {
     var img = g.picture_medium || g.cover_medium || '';
     var detail = genre === 'album' ? (g.artist || {}).name : [g.nb_tracks ? g.nb_tracks + ' titres' : '', (g.user || {}).name].filter(Boolean).join(' · ');
-    ligne(img, g.title, detail || '', 'layers', function () { ouvrirGroupe(genre, g.id, g.title, img); });
+    ligne(img, g.title, detail || '', 'layers', function () { ouvrirGroupe(genre, g.id, g.title, img); }, { genre: genre, id: g.id });
   }
   function ouvrirGroupe(genre, id, nom, img) {
     var t = $('tete'); t.textContent = ''; t.hidden = false; $('onglets').hidden = true;
@@ -302,10 +484,15 @@ section { margin-bottom: 26px; }
       if (d.length) { titres(d, img); } else { vide('Deezer ne montre pas les titres de cette liste. « Tout lire » peut quand même la lancer.'); }
     });
   }
+  function ouvrirArtiste(a) {
+    var t = $('tete'); t.textContent = ''; t.hidden = false; $('onglets').hidden = true;
+    t.append(el('button', { textContent: 'Retour', onclick: function () { choisirOnglet(onglet); } }), el('b', { textContent: a.name }));
+    lireDeezer('/deezer/artiste?id=' + a.id, function (d) { if (d.length) { titres(d); } else { vide('Aucun titre pour cet artiste.'); } });
+  }
   function choisirOnglet(o) {
     onglet = o; $('tete').hidden = true; $('onglets').hidden = false;
     var z = $('onglets'); z.textContent = '';
-    [['miennes', 'Mes playlists'], ['track', 'Titres'], ['album', 'Albums'], ['playlist', 'Playlists']].forEach(function (x) {
+    [['miennes', 'Mes playlists'], ['track', 'Titres'], ['artist', 'Artistes'], ['album', 'Albums'], ['playlist', 'Playlists'], ['tendances', 'Tendances']].forEach(function (x) {
       z.append(el('button', { textContent: x[1], className: x[0] === o ? 'active' : '', onclick: function () { choisirOnglet(x[0]); } }));
     });
     if (o === 'miennes') {
@@ -319,17 +506,23 @@ section { margin-bottom: 26px; }
       });
       return;
     }
+    if (o === 'tendances') { lireDeezer('/deezer/tendances', titres); return; }
     var q = $('q').value.trim();
     if (!q) { demande++; $('liste').textContent = ''; vide('Écris ce que tu cherches, puis touche Rechercher.'); return; }
     lireDeezer('/deezer/recherche?genre=' + o + '&q=' + encodeURIComponent(q), function (d) {
       if (!d.length) { vide('Aucun résultat pour « ' + q + ' ».'); }
-      if (o === 'track') { titres(d); } else { d.forEach(function (g) { groupe(o, g); }); }
+      if (o === 'track') { titres(d); } else if (o === 'artist') { d.forEach(function (a) { ligne(a.picture_medium, a.name, a.nb_album ? a.nb_album + ' albums' : '', 'arrow-right', function () { ouvrirArtiste(a); }, { rond: true }); }); } else { d.forEach(function (g) { groupe(o, g); }); }
     });
   }
   function preparerMusique() {
     commandesMusique(); afficherMedia();
-    $('mini').onclick = function () { voirMusique(true); dessiner(); };
-    $('recherche').onsubmit = function (e) { e.preventDefault(); $('q').blur(); choisirOnglet(onglet === 'miennes' ? 'track' : onglet); };
+    $('mini').onclick = function () { voirPc(false); voirMusique(true); dessiner(); };
+    $('recherche').onsubmit = function (e) { e.preventDefault(); $('q').blur(); choisirOnglet(onglet === 'miennes' || onglet === 'tendances' ? 'track' : onglet); };
+    $('jauge').onpointerup = function (e) {
+      if (!media || !media.duree) { return; }
+      var z = $('jauge').getBoundingClientRect(), s = Math.round(Math.max(0, Math.min(1, (e.clientX - z.left) / z.width)) * media.duree);
+      media.position = s; mediaLu = Date.now(); avancer(); appel('POST', '/position?s=' + s).catch(dire);
+    };
     $('q').onblur = function () { setTimeout(function () { window.scrollTo(0, 0); }, 50); };
     setInterval(avancer, 500);
   }
@@ -352,6 +545,9 @@ section { margin-bottom: 26px; }
     };
   }
   function enregistrer() {
+    var t = JSON.stringify(config);
+    if (historique.dernier && historique.dernier !== t) { historique.push(historique.dernier); if (historique.length > 30) { historique.shift(); } }
+    historique.dernier = t;
     clearTimeout(enregistrer.t);
     enregistrer.t = setTimeout(function () {
       appel('POST', '/config', JSON.stringify(config)).then(function (v) { version = v; message('Enregistré'); }, dire);
@@ -379,11 +575,15 @@ section { margin-bottom: 26px; }
     p.append(el('h2', { textContent: 'Modifier la touche' }));
     var nom = el('input', { value: b.nom, maxLength: 40, oninput: function () { b.nom = nom.value; maj(); } });
     p.append(champ('Nom', nom));
-    p.append(champ('Action', liste([['commande', 'Commande du PC'], ['app', 'Ouvrir une application'], ['site', 'Ouvrir un site'], ['raccourci', 'Raccourci clavier'], ['audio', 'Choisir une sortie audio précise']], b.type, function (v) {
+    p.append(champ('Action', liste([['commande', 'Commande du PC'], ['app', 'Ouvrir une application'], ['site', 'Ouvrir un site'], ['raccourci', 'Raccourci clavier'], ['audio', 'Choisir une sortie audio précise'], ['texte', 'Écrire un texte'], ['minuteur', 'Minuteur'], ['suite', 'Suite d’actions']], b.type, function (v) {
       if (v === 'audio' && !infos.sorties.length) { message('Aucune sortie audio trouvée sur ce PC.', true); panneau(); return; }
       b.type = v;
       if (v === 'commande') { b.valeur = 'lecture'; b.nom = 'Lecture'; b.icone = 'play'; }
-      if (v === 'app') { b.valeur = infos.apps.length ? infos.apps[0].id : ''; b.nom = infos.apps.length ? infos.apps[0].nom : 'Application'; }
+      if (v === 'texte') { b.valeur = 'Bonjour,'; b.nom = 'Mon texte'; b.icone = 'pencil'; }
+      if (v === 'minuteur') { b.valeur = '10'; b.nom = '10 minutes'; b.icone = 'timer'; }
+      if (v === 'suite') { b.valeur = 'commande:vscode\npause:3000\ncommande:deezer'; b.nom = 'Ma suite'; b.icone = 'zap'; }
+      if (v !== 'app' && b.icone === 'app') { b.icone = 'zap'; }
+      if (v === 'app') { b.icone = 'app'; b.valeur = infos.apps.length ? infos.apps[0].id : ''; b.nom = infos.apps.length ? infos.apps[0].nom : 'Application'; }
       if (v === 'site') { b.valeur = 'https://www.youtube.com/'; b.nom = 'YouTube'; b.icone = 'globe'; }
       if (v === 'raccourci') { b.valeur = 'ctrl+c'; b.nom = 'Copier'; b.icone = 'copy'; }
       if (v === 'audio') { b.valeur = infos.sorties[0].id; b.nom = infos.sorties[0].nom.slice(0, 40); b.icone = 'headphones'; }
@@ -392,7 +592,7 @@ section { margin-bottom: 26px; }
     if (b.type === 'commande') {
       p.append(champ('Commande', liste(COMMANDES, b.valeur, function (v) {
         var c = COMMANDES.filter(function (x) { return x[0] === v; })[0];
-        b.valeur = v; b.nom = c[1].replace(/^Ouvrir /, ''); b.icone = c[2]; maj(); panneau();
+        b.valeur = v; b.nom = c[1].replace(/^Ouvrir (la |le )?/, ''); b.nom = b.nom[0].toUpperCase() + b.nom.slice(1); b.icone = c[2]; maj(); panneau();
       })));
     } else if (b.type === 'app') {
       var apps = infos.apps.map(function (a) { return [a.id, a.nom]; });
@@ -412,14 +612,27 @@ section { margin-bottom: 26px; }
       p.append(champ('Sortie audio', liste(sorties, b.valeur, function (v) {
         b.valeur = v; b.nom = sorties.filter(function (a) { return a[0] === v; })[0][1].slice(0, 40); maj(); panneau();
       })));
+    } else if (b.type === 'texte') {
+      var zt = el('textarea', { value: b.valeur, maxLength: 2000, oninput: function () { if (zt.value) { b.valeur = zt.value; maj(); } } });
+      p.append(champ('Texte écrit dans la fenêtre active', zt), el('p', { className: 'aide', textContent: 'N’y mets pas de mot de passe : il serait lisible dans touches.json.' }));
+    } else if (b.type === 'minuteur') {
+      var zm = el('input', { type: 'number', min: 1, max: 999, value: b.valeur, onchange: function () { var n = Math.max(1, Math.min(999, parseInt(zm.value, 10) || 10)); zm.value = n; b.valeur = String(n); maj(); } });
+      p.append(champ('Durée en minutes', zm));
+    } else if (b.type === 'suite') { suite(p, b);
     } else { raccourci(p, b); }
     p.append(el('div', { className: 'aide', textContent: 'Couleur' }));
     p.append(palette(COULEURS, b.couleur, function (c, x) { x.style.background = c; x.setAttribute('aria-label', 'Couleur ' + c); }, function (c) { b.couleur = c; }));
     p.append(el('div', { className: 'aide', textContent: 'Icône' }));
-    p.append(palette(Object.keys(ICONES), b.icone, function (n, x) { x.append(icone(n)); x.setAttribute('aria-label', n); }, function (n) { b.icone = n; }));
+    var vraie = b.type === 'app' || (b.type === 'commande' && /^(deezer|vscode)$/.test(b.valeur));
+    p.append(palette((vraie ? ['app'] : []).concat(Object.keys(ICONES)), b.icone, function (n, x) { x.append(n === 'app' ? dessin({ icone: 'app', id: b.id }, b.type === 'app' ? b.valeur : '') : icone(n)); x.setAttribute('aria-label', n); }, function (n) { b.icone = n; }));
     p.append(el('button', { className: 'bouton', textContent: 'Tester', onclick: function () {
       appel('POST', '/config', JSON.stringify(config)).then(function (v) { version = v; return appel('POST', '/action/' + b.id); }).then(function (x) { message(x === 'ok' ? 'Commande envoyée' : x); }, dire);
     } }), el('button', { className: 'bouton danger', textContent: 'Vider la touche', onclick: function () { l[choisi] = null; maj(); panneau(); } }));
+    p.append(champ('Déplacer vers une autre page', liste([['', 'Choisir…']].concat(config.pages.map(function (g, i) { return [String(i), g.nom]; }).filter(function (x) { return Number(x[0]) !== page; })), '', function (v) {
+      var d = config.pages[v]; if (!d) { return; }
+      var i = d.boutons.indexOf(null); if (i < 0) { message('La page « ' + d.nom + ' » est pleine.', true); panneau(); return; }
+      d.boutons[i] = b; l[choisi] = null; page = Number(v); choisi = i; maj(); panneau();
+    })));
     p.append(el('button', { className: 'bouton', textContent: 'Fermer', onclick: function () { choisi = -1; dessiner(); panneau(); } }));
   }
   function palette(valeurs, actuel, peindre, prendre) {
@@ -429,6 +642,23 @@ section { margin-bottom: 26px; }
       peindre(v, x); d.append(x);
     });
     return d;
+  }
+  function suite(p, b) {
+    var et = b.valeur.split('\n').filter(Boolean).map(function (x) { var i = x.indexOf(':'); return [x.slice(0, i), x.slice(i + 1)]; });
+    function ecrire() { b.valeur = et.map(function (e) { return e[0] + ':' + e[1]; }).join('\n'); maj(); }
+    p.append(el('p', { className: 'aide', textContent: 'Les étapes se font l’une après l’autre.' }));
+    var DEF = { commande: 'deezer', app: infos.apps.length ? infos.apps[0].id : '', site: 'https://www.youtube.com/', raccourci: 'win+right', texte: 'Bonjour', pause: '2000' };
+    et.forEach(function (e, i) {
+      var c;
+      if (e[0] === 'commande') { c = liste(COMMANDES, e[1], function (v) { e[1] = v; ecrire(); }); }
+      else if (e[0] === 'app') { c = liste(infos.apps.map(function (a) { return [a.id, a.nom]; }), e[1], function (v) { e[1] = v; ecrire(); }); }
+      else if (e[0] === 'raccourci') { c = liste(modeles.map(function (m) { return [m.valeur, m.nom + ' (' + m.valeur + ')']; }), e[1], function (v) { e[1] = v; ecrire(); }); if (c.value !== e[1]) { c.append(el('option', { value: e[1], textContent: e[1] })); c.value = e[1]; } }
+      else if (e[0] === 'pause') { c = liste([['500', '½ seconde'], ['1000', '1 seconde'], ['2000', '2 secondes'], ['3000', '3 secondes'], ['5000', '5 secondes'], ['10000', '10 secondes']], e[1], function (v) { e[1] = v; ecrire(); }); }
+      else { c = el('input', { value: e[1], onchange: function () { var v = c.value; if (e[0] === 'site' && !/^https?:\/\//i.test(v)) { v = 'https://' + v; } if (v) { e[1] = v; ecrire(); } } }); }
+      p.append(el('div', { className: 'etape' }, [liste([['commande', 'Commande'], ['app', 'Appli'], ['site', 'Site'], ['raccourci', 'Raccourci'], ['texte', 'Texte'], ['pause', 'Attendre']], e[0], function (v) { et[i] = [v, DEF[v]]; ecrire(); panneau(); }), c,
+        el('button', { textContent: '×', title: 'Retirer', onclick: function () { if (et.length > 1) { et.splice(i, 1); ecrire(); panneau(); } } })]));
+    });
+    if (et.length < 20) { p.append(el('button', { className: 'bouton', textContent: 'Ajouter une étape', onclick: function () { et.push(['pause', '1000']); ecrire(); panneau(); } })); }
   }
   function raccourci(p, b) {
     if (modeles.length) {
@@ -479,19 +709,28 @@ section { margin-bottom: 26px; }
     });
     p.append(s);
   }
+  var parNom = false;
   function accueil(p) {
     var s = el('section', {}, [el('h2', { textContent: 'Connecter l’iPad' })]);
     if (infos.adresses.length) {
       s.append(el('p', { className: 'aide', textContent: 'Avec l’appareil photo de l’iPad, vise ce code, puis touche le lien. L’iPad doit être sur le même Wi-Fi.' }));
-      var q = qrcode(0, 'M'); q.addData(infos.adresses[0]); q.make();
+      var q = qrcode(0, 'M'); q.addData(parNom ? infos.fixe : infos.adresses[0]); q.make();
       s.append(el('div', { id: 'qr', innerHTML: q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }) }));
       s.append(el('p', { className: 'aide' }));
-      infos.adresses.forEach(function (a) { s.append(el('p', { className: 'aide', textContent: a })); });
+      (parNom ? [infos.fixe] : infos.adresses).forEach(function (a) { s.append(el('p', { className: 'aide', textContent: a })); });
+      s.append(el('button', { className: 'bouton', textContent: parNom ? 'Revenir à l’adresse simple' : 'Utiliser le nom du PC', onclick: function () { parNom = !parNom; panneau(); } }), el('p', { className: 'aide', textContent: 'Le nom du PC reste valable même si ta box change son adresse. Si l’iPad ne le trouve pas, reviens à l’adresse simple.' }));
+      if (infos.parefeu === 'bloque' || infos.parefeu === 'absent') {
+        s.append(el('p', { className: 'aide', textContent: 'Le pare-feu de Windows peut empêcher l’iPad d’entrer. Windows te demandera ton accord une seule fois.' }), el('button', { className: 'bouton', textContent: 'Autoriser l’iPad une fois pour toutes', onclick: function () { appel('POST', '/parefeu').then(function () { message('Réponds « Oui » à Windows'); }).catch(dire); } }));
+      } else if (infos.parefeu === 'ouvert') { s.append(el('p', { className: 'aide', textContent: 'Pare-feu : l’iPad est autorisé.' })); }
     } else { s.append(el('p', { className: 'aide', textContent: 'Aucun réseau trouvé. Connecte le PC au Wi-Fi, puis relance.' })); }
     p.append(s);
     p.append(el('section', {}, [el('h2', { textContent: 'Personnaliser' }), el('p', { className: 'aide', textContent: 'Clique sur une touche pour la changer, ou fais-la glisser pour la déplacer. L’iPad se met à jour tout seul.' })]));
     var nom = el('input', { value: config.pages[page].nom, maxLength: 20, oninput: function () { config.pages[page].nom = nom.value; maj(); } });
     var z = el('section', {}, [champ('Nom de cette page', nom)]);
+    [['Page vers la gauche', -1], ['Page vers la droite', 1]].forEach(function (x) {
+      if (!config.pages[page + x[1]]) { return; }
+      z.append(el('button', { className: 'bouton', textContent: x[0], onclick: function () { var g = config.pages.splice(page, 1)[0]; page += x[1]; config.pages.splice(page, 0, g); maj(); panneau(); } }));
+    });
     if (config.pages.length > 1) {
       z.append(el('button', { className: 'bouton danger', textContent: 'Supprimer cette page', onclick: function () {
         if (confirm('Supprimer la page « ' + config.pages[page].nom + ' » et ses touches ?')) { config.pages.splice(page, 1); page = 0; maj(); panneau(); }
@@ -504,15 +743,32 @@ section { margin-bottom: 26px; }
     } });
     auto.style.cssText = 'display:inline;width:auto;height:auto;margin:0 8px 0 0';
     p.append(el('section', {}, [el('h2', { textContent: 'Démarrage' }), el('label', {}, [auto, 'Lancer le Stream Deck avec Windows'])]));
+    p.append(el('section', {}, [el('h2', { textContent: 'Écran de repos' }), champ('Afficher l’horloge sur l’iPad', liste([['0', 'Jamais'], ['5', 'Après 5 minutes sans toucher'], ['10', 'Après 10 minutes'], ['30', 'Après 30 minutes']], String(typeof config.repos === 'number' ? config.repos : 10), function (v) { config.repos = Number(v); maj(); }))]));
+    var sv = el('section', {}, [el('h2', { textContent: 'Sauvegarde' })]);
+    if (historique.length) { sv.append(el('button', { className: 'bouton', textContent: 'Annuler la dernière modification', onclick: function () { config = JSON.parse(historique.pop()); historique.dernier = JSON.stringify(config); maj(); panneau(); } })); }
+    sv.append(el('button', { className: 'bouton', textContent: 'Télécharger mes touches', onclick: function () { var u = URL.createObjectURL(new Blob([JSON.stringify(config, null, 1)], { type: 'application/json' })); el('a', { href: u, download: 'mes-touches.json' }).click(); setTimeout(function () { URL.revokeObjectURL(u); }, 5000); } }));
+    var fi = el('input', { type: 'file', accept: '.json', hidden: true, onchange: function () { fi.files[0].text().then(function (x) {
+      return appel('POST', '/config', x).then(function (v) { version = v; historique.push(JSON.stringify(config)); config = JSON.parse(x); historique.dernier = JSON.stringify(config); page = 0; choisi = -1; dessiner(); panneau(); message('Touches remises'); });
+    }).catch(dire); } });
+    sv.append(el('button', { className: 'bouton', textContent: 'Remettre une sauvegarde', onclick: function () { fi.click(); } }), fi); p.append(sv);
+    p.append(el('section', {}, [el('h2', { textContent: 'En cas de problème' }), el('p', { className: 'aide', textContent: 'Copie ce résumé et colle-le à Claude. Il ne contient pas la clé.' }), el('button', { className: 'bouton', textContent: 'Copier le diagnostic', onclick: function () { appel('GET', '/diagnostic').then(function (x) { return navigator.clipboard.writeText(x).then(function () { message('Copié'); }); }).catch(function (e) { message('Copie impossible : ' + e.message, true); }); } })]));
     p.append(el('p', { className: 'aide', textContent: 'Version ' + numero }));
   }
 
   /* ---------- Suivi du PC ---------- */
-  function charger() { return appel('GET', '/config').then(function (x) { config = JSON.parse(x); dessiner(); if (musique && onglet === 'miennes' && $('tete').hidden) { choisirOnglet('miennes'); } else if (!musique) { bibli = false; } }); }
+  var pannes = 0;
+  function charger() { return appel('GET', '/config').then(function (x) { config = JSON.parse(x); historique.dernier = JSON.stringify(config); dessiner(); if (musique && onglet === 'miennes' && $('tete').hidden) { choisirOnglet('miennes'); } else if (!musique) { bibli = false; } }); }
   function horloge() { var d = new Date(); $('heure').textContent = d.getHours() + ':' + ('0' + d.getMinutes()).slice(-2); }
-  function suivre() {
-    appel('GET', '/etat').then(function (x) {
-      var e = JSON.parse(x), m = $('mesures');
+  function secours() {
+    // Le PC a changé d'adresse : on le retrouve par son nom
+    if (edition || !etatPc.pc || /\.local$/.test(location.hostname)) { return; }
+    var u = 'http://' + etatPc.pc.toLowerCase() + '.local:' + location.port;
+    fetch(u + '/ping', { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { if (t === 'streamdeck') { location.replace(u + '/?k=' + cle); } }).catch(function () {});
+  }
+  function rafraichir() {
+    return appel('GET', '/etat').then(function (x) {
+      document.body.classList.remove('horsligne'); pannes = 0;
+      var e = JSON.parse(x), m = $('mesures'); etatPc = e; noterMesures(); eclairer(); if (vuePc) { majPc(); if (++tourSon % 3 === 0) { lireSon(); } }
       if (app && e.app !== app) { location.reload(); return; }
       app = e.app; numero = e.numero;
       if ((e.maj || 0) !== majPrete) { majPrete = e.maj || 0; dessiner(); }
@@ -521,8 +777,13 @@ section { margin-bottom: 26px; }
         if (typeof v[1] === 'number') { m.append(v[0] + ' ', el('b', { textContent: v[1] + v[2] })); }
       });
       if (e.version !== version && !(edition && version)) { return charger().then(function () { version = e.version; panneau(); }); }
-    }).catch(dire).then(function () { setTimeout(suivre, 1000); });
+    }).catch(function (e) {
+      dire(e); if (e.serveur) { return; }
+      if (++pannes >= 2) { document.body.classList.add('horsligne'); }
+      if (pannes % 5 === 3) { secours(); }
+    });
   }
+  function suivre() { rafraichir().then(function () { setTimeout(suivre, 1000); }); }
   function lireInfos() {
     appel('GET', '/infos').then(function (x) {
       infos = JSON.parse(x);
@@ -538,7 +799,10 @@ section { margin-bottom: 26px; }
       JSON.parse(x).pages.forEach(function (pg) { pg.boutons.forEach(function (m) { if (m && m.type === 'raccourci') { modeles.push({ page: pg.nom, nom: m.nom, icone: m.icone, couleur: m.couleur, valeur: m.valeur }); } }); });
     }).catch(dire);
     var s = el('script', { src: '/qr.js', onload: lireInfos }); document.head.append(s); }
-  else { preparerMusique(); }
+  else {
+    preparerMusique(); setInterval(battre, 500); setInterval(repos, 5000);
+    ['pointerdown', 'keydown'].forEach(function (n) { document.addEventListener(n, function () { dernierGeste = Date.now(); }, true); });
+  }
   suivre();
 })();
 </script>

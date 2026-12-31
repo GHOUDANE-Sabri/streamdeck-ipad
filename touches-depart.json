@@ -624,7 +624,132 @@
      "valeur": "ctrl+shift+g"
     }
    ]
+  },
+  {
+   "nom": "Outils",
+   "boutons": [
+    {
+     "id": "outil1",
+     "nom": "Micro",
+     "icone": "mic",
+     "couleur": "#f07a6a",
+     "type": "commande",
+     "valeur": "micro"
+    },
+    {
+     "id": "outil2",
+     "nom": "Pause 5 min",
+     "icone": "coffee",
+     "couleur": "#f0a860",
+     "type": "minuteur",
+     "valeur": "5"
+    },
+    {
+     "id": "outil3",
+     "nom": "15 minutes",
+     "icone": "timer",
+     "couleur": "#f0a860",
+     "type": "minuteur",
+     "valeur": "15"
+    },
+    {
+     "id": "outil4",
+     "nom": "Travail 25 min",
+     "icone": "timer",
+     "couleur": "#f0a860",
+     "type": "minuteur",
+     "valeur": "25"
+    },
+    {
+     "id": "outil5",
+     "nom": "1 heure",
+     "icone": "timer",
+     "couleur": "#f0a860",
+     "type": "minuteur",
+     "valeur": "60"
+    },
+    {
+     "id": "outil6",
+     "nom": "Mode code",
+     "icone": "rocket",
+     "couleur": "#b493f5",
+     "type": "suite",
+     "valeur": "commande:vscode\npause:3000\ncommande:deezer"
+    },
+    {
+     "id": "outil7",
+     "nom": "Merci",
+     "icone": "pencil",
+     "couleur": "#a5cf6b",
+     "type": "texte",
+     "valeur": "Merci beaucoup, bonne journée !"
+    },
+    {
+     "id": "outil8",
+     "nom": "Calculatrice",
+     "icone": "calculator",
+     "couleur": "#6fa8ff",
+     "type": "commande",
+     "valeur": "calculatrice"
+    },
+    {
+     "id": "outil9",
+     "nom": "Bloc-notes",
+     "icone": "file-text",
+     "couleur": "#6fa8ff",
+     "type": "commande",
+     "valeur": "bloc-notes"
+    },
+    {
+     "id": "outil10",
+     "nom": "Traduire",
+     "icone": "globe",
+     "couleur": "#6fa8ff",
+     "type": "site",
+     "valeur": "https://translate.google.com/"
+    },
+    {
+     "id": "outil11",
+     "nom": "Écran éteint",
+     "icone": "monitor-off",
+     "couleur": "#8fa3bd",
+     "type": "commande",
+     "valeur": "ecran-noir"
+    },
+    {
+     "id": "outil12",
+     "nom": "Veille",
+     "icone": "moon",
+     "couleur": "#8fa3bd",
+     "type": "commande",
+     "valeur": "veille"
+    },
+    {
+     "id": "outil13",
+     "nom": "Redémarrer",
+     "icone": "refresh-cw",
+     "couleur": "#f07a6a",
+     "type": "commande",
+     "valeur": "redemarrer"
+    },
+    {
+     "id": "outil14",
+     "nom": "Éteindre",
+     "icone": "power",
+     "couleur": "#f07a6a",
+     "type": "commande",
+     "valeur": "eteindre"
+    },
+    {
+     "id": "outil15",
+     "nom": "Annuler l’arrêt",
+     "icone": "undo-2",
+     "couleur": "#8fa3bd",
+     "type": "commande",
+     "valeur": "annuler-arret"
+    }
+   ]
   }
  ],
- "maj": 3
+ "maj": 4
 }
