@@ -88,6 +88,12 @@ $r = Appel POST '/position?s=40'; Start-Sleep 3; $e = (Appel GET '/etat').texte 
 $r = Appel POST '/media/lecture'; Start-Sleep 3; $e = (Appel GET '/etat').texte | ConvertFrom-Json; Verif 'pause' ($e.media.joue -eq $false) "joue $($e.media.joue)"
 Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 (Appel GET '/diagnostic').texte
+$film = [regex]::Match([IO.File]::ReadAllText("$d\page.html"), "FILM = '([^']+)'").Groups[1].Value
+[IO.File]::WriteAllText('C:\film.html', "<!DOCTYPE html><title>attente</title><video id=v playsinline src='$film'></video><script>v.play().catch(function(e){document.title='ERREUR '+e});v.ontimeupdate=function(){if(v.currentTime>1&&v.currentTime<50){v.currentTime=119}};v.onseeked=function(){document.title='FILM largeur '+v.videoWidth+' son '+v.webkitAudioDecodedByteCount+' duree '+Math.round(v.duration)}</script>")
+Start-Process msedge -ArgumentList '--no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --user-data-dir=C:\edge2 --app=file:///C:/film.html'
+for ($x = 0; $x -lt 20; $x++) { Start-Sleep 1; $t = @(Get-Process msedge -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -match '^(FILM|ERREUR)' } | ForEach-Object MainWindowTitle)[0]; if ($t) { break } }
+Verif 'film qui garde l''ecran allume' ($t -match '^FILM largeur 32 son [1-9]\d* duree 120') $t
+Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 $p = Get-Process -Id (Serveurs)[0].ProcessId; $c0 = $p.TotalProcessorTime.TotalSeconds; $w = [Diagnostics.Stopwatch]::StartNew()
 $t = @(); while ($w.Elapsed.TotalSeconds -lt 15) { $x = [Diagnostics.Stopwatch]::StartNew(); $null = Appel GET '/etat'; $t += $x.ElapsedMilliseconds; Start-Sleep -Milliseconds 900 }
 $p.Refresh(); $cpu = 100 * ($p.TotalProcessorTime.TotalSeconds - $c0) / $w.Elapsed.TotalSeconds / [Environment]::ProcessorCount
