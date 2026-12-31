@@ -449,7 +449,11 @@ $commandes = @{
     'verrouiller' = { if (-not [Sdk.Win]::LockWorkStation()) { throw 'Windows a refusé le verrouillage.' } }
 }
 # Sans cela, Windows ouvre l'appli derriere les autres fenetres quand la demande vient d'un programme cache
-function Passer-Devant { [Sdk.Win]::keybd_event(0, 0, 0, [UIntPtr]::Zero); [Sdk.Win]::keybd_event(0, 0, 2, [UIntPtr]::Zero); [void][Sdk.Win]::AllowSetForegroundWindow(-1) }
+function Passer-Devant {
+    # Menu Demarrer ou recherche ouverts : Windows refuse de montrer autre chose tant qu'ils ne sont pas fermes
+    if ('SearchHost', 'SearchApp', 'StartMenuExperienceHost' -contains (Lire-Devant)) { Presser 0x1B; Start-Sleep -Milliseconds 200 }
+    [Sdk.Win]::keybd_event(0, 0, 0, [UIntPtr]::Zero); [Sdk.Win]::keybd_event(0, 0, 2, [UIntPtr]::Zero); [void][Sdk.Win]::AllowSetForegroundWindow(-1)
+}
 
 # Windows 11 laisse parfois la nouvelle fenetre derriere, par exemple quand le menu Demarrer est ouvert : on la guette et on la met devant
 $guet = @{ fin = [DateTime]::MinValue; prochain = [DateTime]::MinValue; avant = @{} }
