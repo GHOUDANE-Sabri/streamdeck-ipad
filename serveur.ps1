@@ -387,7 +387,7 @@ $vk = @{ ctrl = 0x11; alt = 0x12; shift = 0x10; win = 0x5B; enter = 0x0D; esc = 
     delete = 0x2E; up = 0x26; down = 0x28; left = 0x25; right = 0x27; home = 0x24; end = 0x23; pageup = 0x21; pagedown = 0x22; numplus = 0x6B; numminus = 0x6D; period = 0xBE }
 foreach ($n in 65..90) { $vk[([string][char]$n).ToLowerInvariant()] = $n }
 foreach ($n in 0..9) { $vk["$n"] = 0x30 + $n }
-foreach ($n in 1..12) { $vk["f$n"] = 0x6F + $n }
+foreach ($n in 1..24) { $vk["f$n"] = 0x6F + $n }
 $etendues = 0x5B, 0x2E, 0x26, 0x28, 0x25, 0x27, 0x24, 0x23, 0x21, 0x22, 0xAD, 0xAE, 0xAF, 0xB0, 0xB1, 0xB3
 
 function Test-Raccourci([string]$s) {
@@ -475,7 +475,7 @@ function Lancer-Suite([string]$texte) {
     }
 }
 function Executer($b) {
-    if ('app', 'site' -ccontains $b.type -or ($b.type -ceq 'commande' -and 'deezer', 'vscode', 'explorateur', 'calculatrice', 'bloc-notes' -ccontains $b.valeur)) { Passer-Devant }
+    if ('app', 'site', 'deezer' -ccontains $b.type -or ($b.type -ceq 'commande' -and 'deezer', 'vscode', 'explorateur', 'calculatrice', 'bloc-notes' -ccontains $b.valeur)) { Passer-Devant }
     switch -CaseSensitive ($b.type) {
         'commande'  { & $commandes[$b.valeur] }
         'app'       { Ouvrir-App $b.valeur }
@@ -484,6 +484,7 @@ function Executer($b) {
         'audio'     { Choisir-Sortie $b.valeur }
         'texte'     { [Sdk.Outils]::Ecrire($b.valeur) }
         'suite'     { Lancer-Suite $b.valeur }
+        'deezer'    { $d = $b.valeur.Split(':'); Lancer-Deezer $d[0] $d[1] }
     }
 }
 
@@ -562,6 +563,7 @@ function Test-Action([string]$type, [string]$valeur) {
         'raccourci' { return Test-Raccourci $valeur }
         'audio'     { return $valeur -match '^\{0\.0\.0\.\d+\}\.\{[0-9a-f-]{36}\}\z' }
         'texte'     { return $valeur.Length -gt 0 }
+        'deezer'    { return $valeur -cmatch '^(track|album|playlist):[0-9]{1,20}\z' }
         'page'      { return $valeur.Length -ge 1 -and $valeur.Length -le 20 }
         'minuteur'  { return $valeur -match '^\d{1,3}\z' -and [int]$valeur -ge 1 }
         'suite'     { try { [void](Lire-Suite $valeur); return $true } catch { return $false } }

@@ -180,7 +180,7 @@ section { margin-bottom: 26px; }
     ['bloc-notes', 'Ouvrir le bloc-notes', 'file-text'], ['ecran-noir', 'Éteindre l’écran', 'eye-off'], ['veille', 'Mettre en veille', 'moon'],
     ['redemarrer', 'Redémarrer le PC', 'refresh-cw'], ['eteindre', 'Éteindre le PC', 'power'], ['annuler-arret', 'Annuler l’arrêt', 'undo-2']];
   var PRUDENCE = ['veille', 'redemarrer', 'eteindre'];
-  var TOUCHES = 'A B C D E F G H I J K L M N O P Q R S T U V W X Y Z 0 1 2 3 4 5 6 7 8 9 F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 Entrée Échap Espace Tab Retour Suppr Haut Bas Gauche Droite Début Fin PagePréc PageSuiv Pavé+ Pavé− Point'.split(' ');
+  var TOUCHES = 'A B C D E F G H I J K L M N O P Q R S T U V W X Y Z 0 1 2 3 4 5 6 7 8 9 F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 F13 F14 F15 F16 F17 F18 F19 F20 F21 F22 F23 F24 Entrée Échap Espace Tab Retour Suppr Haut Bas Gauche Droite Début Fin PagePréc PageSuiv Pavé+ Pavé− Point'.split(' ');
   var CODES = { 'Entrée': 'enter', 'Échap': 'esc', 'Espace': 'space', 'Tab': 'tab', 'Retour': 'backspace', 'Suppr': 'delete', 'Haut': 'up', 'Bas': 'down', 'Gauche': 'left', 'Droite': 'right', 'Début': 'home', 'Fin': 'end', 'PagePréc': 'pageup', 'PageSuiv': 'pagedown', 'Pavé+': 'numplus', 'Pavé−': 'numminus', 'Point': 'period' };
 
   function $(id) { return document.getElementById(id); }
@@ -619,13 +619,14 @@ section { margin-bottom: 26px; }
     p.append(el('h2', { textContent: 'Modifier la touche' }));
     var nom = el('input', { value: b.nom, maxLength: 40, oninput: function () { b.nom = nom.value; maj(); } });
     p.append(champ('Nom', nom));
-    p.append(champ('Action', liste([['commande', 'Commande du PC'], ['app', 'Ouvrir une application'], ['site', 'Ouvrir un site'], ['raccourci', 'Raccourci clavier'], ['audio', 'Choisir une sortie audio précise'], ['texte', 'Écrire un texte'], ['minuteur', 'Minuteur'], ['suite', 'Suite d’actions'], ['page', 'Aller à une page']], b.type, function (v) {
+    p.append(champ('Action', liste([['commande', 'Commande du PC'], ['app', 'Ouvrir une application'], ['site', 'Ouvrir un site'], ['raccourci', 'Raccourci clavier'], ['audio', 'Choisir une sortie audio précise'], ['texte', 'Écrire un texte'], ['minuteur', 'Minuteur'], ['suite', 'Suite d’actions'], ['page', 'Aller à une page'], ['deezer', 'Lancer une musique Deezer']], b.type, function (v) {
       if (v === 'audio' && !infos.sorties.length) { message('Aucune sortie audio trouvée sur ce PC.', true); panneau(); return; }
       b.type = v;
       if (v === 'commande') { b.valeur = 'lecture'; b.nom = 'Lecture'; b.icone = 'play'; }
       if (v === 'texte') { b.valeur = 'Bonjour,'; b.nom = 'Mon texte'; b.icone = 'pencil'; }
       if (v === 'minuteur') { b.valeur = '10'; b.nom = '10 minutes'; b.icone = 'timer'; }
       if (v === 'suite') { b.valeur = 'commande:vscode\npause:3000\ncommande:deezer'; b.nom = 'Ma suite'; b.icone = 'zap'; }
+      if (v === 'deezer') { var g0 = mesPlaylists()[0] || ['playlist:1111143121', 'Top France']; b.valeur = g0[0]; b.nom = g0[1].slice(0, 40); b.icone = 'music'; }
       if (v === 'page') { b.valeur = config.pages[page ? 0 : config.pages.length - 1].nom; b.nom = b.valeur || 'Page'; b.icone = 'folder'; }
       if (v !== 'app' && b.icone === 'app') { b.icone = 'zap'; }
       if (v === 'app') { b.icone = 'app'; b.valeur = infos.apps.length ? infos.apps[0].id : ''; b.nom = infos.apps.length ? infos.apps[0].nom : 'Application'; }
@@ -667,6 +668,7 @@ section { margin-bottom: 26px; }
       var noms = config.pages.map(function (g) { return [g.nom, g.nom]; });
       if (!noms.some(function (x) { return x[0] === b.valeur; })) { noms.unshift([b.valeur, b.valeur + ' (supprimée)']); }
       p.append(champ('Page à ouvrir', liste(noms, b.valeur, function (v) { b.valeur = v; b.nom = v; maj(); panneau(); })));
+    } else if (b.type === 'deezer') { toucheDeezer(p, b);
     } else if (b.type === 'suite') { suite(p, b);
     } else { raccourci(p, b); }
     p.append(el('div', { className: 'aide', textContent: 'Couleur' }));
@@ -702,15 +704,16 @@ section { margin-bottom: 26px; }
     var et = b.valeur.split('\n').filter(Boolean).map(function (x) { var i = x.indexOf(':'); return [x.slice(0, i), x.slice(i + 1)]; });
     function ecrire() { b.valeur = et.map(function (e) { return e[0] + ':' + e[1]; }).join('\n'); maj(); }
     p.append(el('p', { className: 'aide', textContent: 'Les étapes se font l’une après l’autre.' }));
-    var DEF = { commande: 'deezer', app: infos.apps.length ? infos.apps[0].id : '', site: 'https://www.youtube.com/', raccourci: 'win+right', texte: 'Bonjour', pause: '2000' };
+    var DEF = { commande: 'deezer', app: infos.apps.length ? infos.apps[0].id : '', site: 'https://www.youtube.com/', raccourci: 'win+right', texte: 'Bonjour', pause: '2000', deezer: (mesPlaylists()[0] || [''])[0] };
     et.forEach(function (e, i) {
       var c;
       if (e[0] === 'commande') { c = liste(COMMANDES, e[1], function (v) { e[1] = v; ecrire(); }); }
+      else if (e[0] === 'deezer') { var gl = mesPlaylists(); if (!gl.some(function (x) { return x[0] === e[1]; })) { gl.unshift([e[1], e[1]]); } c = liste(gl, e[1], function (v) { e[1] = v; ecrire(); }); }
       else if (e[0] === 'app') { c = liste(infos.apps.map(function (a) { return [a.id, a.nom]; }), e[1], function (v) { e[1] = v; ecrire(); }); }
       else if (e[0] === 'raccourci') { c = liste(modeles.map(function (m) { return [m.valeur, m.nom + ' (' + m.valeur + ')']; }), e[1], function (v) { e[1] = v; ecrire(); }); if (c.value !== e[1]) { c.append(el('option', { value: e[1], textContent: e[1] })); c.value = e[1]; } }
       else if (e[0] === 'pause') { c = liste([['500', '½ seconde'], ['1000', '1 seconde'], ['2000', '2 secondes'], ['3000', '3 secondes'], ['5000', '5 secondes'], ['10000', '10 secondes']], e[1], function (v) { e[1] = v; ecrire(); }); }
       else { c = el('input', { value: e[1], onchange: function () { var v = c.value; if (e[0] === 'site' && !/^https?:\/\//i.test(v)) { v = 'https://' + v; } if (v) { e[1] = v; ecrire(); } } }); }
-      p.append(el('div', { className: 'etape' }, [liste([['commande', 'Commande'], ['app', 'Appli'], ['site', 'Site'], ['raccourci', 'Raccourci'], ['texte', 'Texte'], ['pause', 'Attendre']], e[0], function (v) { et[i] = [v, DEF[v]]; ecrire(); panneau(); }), c,
+      p.append(el('div', { className: 'etape' }, [liste([['commande', 'Commande'], ['app', 'Appli'], ['site', 'Site'], ['raccourci', 'Raccourci'], ['texte', 'Texte'], ['pause', 'Attendre']].concat(mesPlaylists().length || e[0] === 'deezer' ? [['deezer', 'Deezer']] : []), e[0], function (v) { et[i] = [v, DEF[v]]; ecrire(); panneau(); }), c,
         el('button', { textContent: '×', title: 'Retirer', onclick: function () { if (et.length > 1) { et.splice(i, 1); ecrire(); panneau(); } } })]));
     });
     if (et.length < 20) { p.append(el('button', { className: 'bouton', textContent: 'Ajouter une étape', onclick: function () { et.push(['pause', '1000']); ecrire(); panneau(); } })); }
@@ -723,6 +726,15 @@ section { margin-bottom: 26px; }
       })));
     }
     var parts = b.valeur.split('+'), touche = parts.pop();
+    var ecoute = el('input', { readOnly: true, placeholder: 'Clique ici, puis fais le raccourci au clavier', onkeydown: function (e) {
+      // keyCode suit la disposition du clavier, comme les codes de Windows
+      var n = e.keyCode, SPEC = { 13: 'enter', 27: 'esc', 32: 'space', 9: 'tab', 8: 'backspace', 46: 'delete', 38: 'up', 40: 'down', 37: 'left', 39: 'right', 36: 'home', 35: 'end', 33: 'pageup', 34: 'pagedown', 107: 'numplus', 109: 'numminus', 190: 'period' };
+      var t = n >= 65 && n <= 90 ? String.fromCharCode(n).toLowerCase() : n >= 48 && n <= 57 ? String(n - 48) : n >= 112 && n <= 135 ? 'f' + (n - 111) : SPEC[n];
+      if (t === 'tab' && !e.ctrlKey && !e.altKey) { return; }
+      e.preventDefault(); if (!t || e.repeat) { return; }
+      b.valeur = (e.ctrlKey ? 'ctrl+' : '') + (e.altKey ? 'alt+' : '') + (e.shiftKey ? 'shift+' : '') + (e.metaKey ? 'win+' : '') + t; maj(); panneau();
+    } });
+    p.append(champ('Le faire au clavier', ecoute));
     function ecrire() { b.valeur = parts.concat(touche).join('+'); maj(); }
     var m = el('div', { className: 'modifs' });
     [['ctrl', 'Ctrl'], ['alt', 'Alt'], ['shift', 'Maj'], ['win', 'Windows']].forEach(function (x) {
@@ -733,16 +745,30 @@ section { margin-bottom: 26px; }
     });
     p.append(m, champ('Touche', liste(TOUCHES.map(function (t) { return [CODES[t] || t.toLowerCase(), t]; }), touche, function (v) { touche = v; ecrire(); })));
   }
+  // Trouve le numéro d'un titre, d'un album ou d'une playlist dans un lien Deezer, même court
+  function resoudre(lien, motif) {
+    lien = lien.trim();
+    var m = motif.exec(lien); if (m) { return Promise.resolve(m); }
+    if (!/^https:\/\/(link\.deezer\.com|deezer\.page\.link)\//.test(lien)) { return Promise.resolve(null); }
+    return appel('GET', '/deezer/lien?u=' + encodeURIComponent(lien)).then(function (x) { try { x = decodeURIComponent(x); } catch (e) {} return motif.exec(x); });
+  }
+  function mesPlaylists() { return ((config.deezer && config.deezer.favoris) || []).map(function (f) { return [f.type + ':' + f.id, f.nom]; }); }
+  function toucheDeezer(p, b) {
+    var l = mesPlaylists(); if (!l.some(function (x) { return x[0] === b.valeur; })) { l.unshift([b.valeur, b.nom]); }
+    p.append(champ('Playlist ou album gardé', liste(l, b.valeur, function (v) { b.valeur = v; b.nom = l.filter(function (x) { return x[0] === v; })[0][1].slice(0, 40); maj(); panneau(); })));
+    var u = el('input', { placeholder: 'https://www.deezer.com/fr/playlist/…', onchange: function () {
+      if (!u.value.trim()) { return; }
+      resoudre(u.value, /(track|album|playlist)\/(\d+)/).then(function (m) {
+        if (!m) { message('Ce lien n’est pas celui d’un titre, d’un album ou d’une playlist Deezer.', true); return; }
+        b.valeur = m[1] + ':' + m[2]; maj(); panneau();
+      }).catch(dire);
+    } });
+    p.append(champ('Ou un lien Deezer', u), el('p', { className: 'aide', textContent: 'Dans Deezer : Partager, puis Copier le lien. Sur l’iPad, l’étoile garde une playlist dans la liste.' }));
+  }
   function reglerDeezer(p) {
     if (!config.deezer) { config.deezer = { profil: '', favoris: [] }; }
     var dz = config.deezer, s = el('section', {}, [el('h2', { textContent: 'Deezer' })]);
     if (!Array.isArray(dz.favoris)) { dz.favoris = []; }
-    function resoudre(lien, motif) {
-      lien = lien.trim();
-      var m = motif.exec(lien); if (m) { return Promise.resolve(m); }
-      if (!/^https:\/\/(link\.deezer\.com|deezer\.page\.link)\//.test(lien)) { return Promise.resolve(null); }
-      return appel('GET', '/deezer/lien?u=' + encodeURIComponent(lien)).then(function (x) { try { x = decodeURIComponent(x); } catch (e) {} return motif.exec(x); });
-    }
     var pr = el('input', { value: dz.profil ? 'https://www.deezer.com/profile/' + dz.profil : '', placeholder: 'https://www.deezer.com/fr/profile/…', onchange: function () {
       if (!pr.value.trim()) { dz.profil = ''; maj(); return; }
       resoudre(pr.value, /(?:profile|user)\/(\d+)|^(\d+)$/).then(function (m) {

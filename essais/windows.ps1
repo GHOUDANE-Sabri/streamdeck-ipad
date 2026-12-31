@@ -78,7 +78,7 @@ $i = (Appel GET '/infos').texte | ConvertFrom-Json; Verif 'autorisation reconnue
 
 
 '== 4. Musique : page ouverte sans lecture, puis relance par le bouton'
-$r = Appel POST '/deezer/jouer?genre=track&id=123'; "demande $($r.code) $($r.texte)"
+$c = (Appel GET '/config').texte | ConvertFrom-Json; $c.pages[0].boutons[4] = Touche 'dz1' 'deezer' 'playlist:123'; $r = Appel POST '/config' (ConvertTo-Json $c -Depth 8); $r = Appel POST '/action/dz1'; "demande $($r.code) $($r.texte)"
 $ok = $false; for ($n = 0; $n -lt 30; $n++) { Start-Sleep 1; $e = (Appel GET '/etat').texte | ConvertFrom-Json; if ($e.media -and $e.media.titre) { $ok = $true; break } }
 Verif 'le titre demarre et s''affiche' ($ok -and $e.media.titre -eq 'Été indien' -and $e.media.artiste -eq 'Joe' -and $e.media.joue) "$n s : $($e.media | ConvertTo-Json -Compress)"
 Get-Process msedge -ErrorAction SilentlyContinue | Where-Object MainWindowTitle | ForEach-Object { "fenetre : $($_.MainWindowTitle)" }
