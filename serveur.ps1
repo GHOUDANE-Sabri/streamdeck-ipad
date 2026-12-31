@@ -1125,6 +1125,7 @@ function Traiter($client, [string]$premiere, [string]$corps) {
         'POST /fenetre' {
             $v = Lire-Param $params 'id'
             if (-not $fenetresOk -or $v -notmatch '^-?\d{1,19}\z') { Repondre $client '400 Bad Request' 'text/plain' 'Fenêtre invalide.'; return }
+            $guet.fin = [DateTime]::MinValue
             try { Passer-Devant; [Sdk.Fenetres]::Montrer([long]$v); Repondre $client '200 OK' 'text/plain' 'ok' }
             catch { Repondre $client '500 Internal Server Error' 'text/plain' "Fenêtre non affichée. Elle est peut-être fermée." }
             return
@@ -1246,7 +1247,7 @@ function Traiter($client, [string]$premiere, [string]$corps) {
         if ($b) {
             $script:retour = 'ok'
             try { Executer $b | Out-Null }
-            catch { Noter "Touche $($b.nom) : $($_.Exception.Message)"; Repondre $client '500 Internal Server Error' 'text/plain' $_.Exception.Message; return }
+            catch { $guet.fin = [DateTime]::MinValue; Noter "Touche $($b.nom) : $($_.Exception.Message)"; Repondre $client '500 Internal Server Error' 'text/plain' $_.Exception.Message; return }
             Repondre $client '200 OK' 'text/plain' $script:retour; return
         }
     }
@@ -1316,7 +1317,7 @@ try {
             if ('texte', 'raccourci' -ccontains $e.b.type -and [DateTime]::UtcNow -lt $guet.fin -and [DateTime]::UtcNow -lt $guet.retenir) { $retardSuite = $true; break }
             if ($retardSuite) { $retardSuite = $false; $d = [DateTime]::UtcNow.AddMilliseconds(500) - $e.quand; foreach ($x in $afaire) { $x.quand += $d }; break }
             $afaire.Remove($e)
-            try { [void](Executer $e.b) } catch { Noter "Suite, etape $($e.b.type) : $($_.Exception.Message)" }
+            try { [void](Executer $e.b) } catch { $guet.fin = [DateTime]::MinValue; Noter "Suite, etape $($e.b.type) : $($_.Exception.Message)" }
         }
         # Une mise a jour trouvee juste apres le lancement s'installe seule. Plus tard, un bouton le propose.
         if ($maj.prete -and ([DateTime]::UtcNow - $arrivee).TotalSeconds -lt 180) { try { Installer-Maj } catch { $maj.prete = 0; Write-Host "  Mise a jour impossible : $($_.Exception.Message)" } }
