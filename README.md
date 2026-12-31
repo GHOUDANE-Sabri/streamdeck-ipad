@@ -11,7 +11,7 @@ Si une version ne démarre pas, la précédente est remise. Les touches et la cl
 
 Au premier lancement, il s'ajoute au démarrage de Windows (case à décocher dans la page de réglage). Il tourne alors sans fenêtre, avec une icône près de l'horloge.
 
-Il sait lancer des applis, des sites et des raccourcis, écrire un texte, enchaîner plusieurs actions, compter un minuteur, piloter Deezer, régler le son du PC et de chaque appli, et montrer l'activité du PC.
+Il sait lancer des applis, des sites et des raccourcis, écrire un texte, enchaîner plusieurs actions, compter un minuteur, piloter Deezer, régler le son du PC et de chaque appli, montrer l'activité du PC et ses fenêtres ouvertes, et y copier un texte. Une page peut s'afficher seule quand son appli passe devant.
 
 Les essais tournent sur un vrai Windows à chaque envoi sur la branche `essais` (`essais/windows.ps1`).
 
