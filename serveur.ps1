@@ -451,6 +451,23 @@ $commandes = @{
 # Sans cela, Windows ouvre l'appli derriere les autres fenetres quand la demande vient d'un programme cache
 function Passer-Devant { [Sdk.Win]::keybd_event(0, 0, 0, [UIntPtr]::Zero); [Sdk.Win]::keybd_event(0, 0, 2, [UIntPtr]::Zero); [void][Sdk.Win]::AllowSetForegroundWindow(-1) }
 
+# Windows 11 laisse parfois la nouvelle fenetre derriere, par exemple quand le menu Demarrer est ouvert : on la guette et on la met devant
+$guet = @{ fin = [DateTime]::MinValue; prochain = [DateTime]::MinValue; avant = @{} }
+function Attendre-Fenetre {
+    if (-not $fenetresOk) { return }
+    $guet.avant = @{}; foreach ($f in [Sdk.Fenetres]::Lister()) { $guet.avant[$f.Id] = $true }
+    $guet.prochain = [DateTime]::UtcNow.AddMilliseconds(400); $guet.fin = [DateTime]::UtcNow.AddSeconds(8)
+}
+function Guetter-Fenetre {
+    $t = [DateTime]::UtcNow
+    if ($t -gt $guet.fin -or $t -lt $guet.prochain) { return }
+    $guet.prochain = $t.AddMilliseconds(300)
+    $f = @([Sdk.Fenetres]::Lister() | Where-Object { -not $guet.avant.ContainsKey($_.Id) -and $_.Pid -ne $PID })[0]
+    if (-not $f) { return }
+    if ([Sdk.Fenetres]::Processus([Sdk.Fenetres]::Devant()) -ne $f.Pid) { Passer-Devant; try { [Sdk.Fenetres]::Montrer($f.Id) } catch { return } }
+    $guet.fin = [DateTime]::MinValue
+}
+
 # Une suite est un texte : une etape par ligne, « type:valeur » ou « pause:millisecondes »
 function Lire-Suite([string]$texte) {
     $l = @()
@@ -475,7 +492,7 @@ function Lancer-Suite([string]$texte) {
     }
 }
 function Executer($b) {
-    if ('app', 'site', 'deezer' -ccontains $b.type -or ($b.type -ceq 'commande' -and 'deezer', 'vscode', 'explorateur', 'calculatrice', 'bloc-notes' -ccontains $b.valeur)) { Passer-Devant }
+    if ('app', 'site', 'deezer' -ccontains $b.type -or ($b.type -ceq 'commande' -and 'deezer', 'vscode', 'explorateur', 'calculatrice', 'bloc-notes' -ccontains $b.valeur)) { Passer-Devant; Attendre-Fenetre }
     switch -CaseSensitive ($b.type) {
         'commande'  { & $commandes[$b.valeur] }
         'app'       { Ouvrir-App $b.valeur }
@@ -1260,6 +1277,7 @@ try {
     while (-not $script:relancer -and -not $script:quitter) {
         if ($zone) { [Windows.Forms.Application]::DoEvents() }
         if (([DateTime]::UtcNow - $sonLu).TotalSeconds -gt 1) { $sonLu = [DateTime]::UtcNow; Lire-Son }
+        if ($fenetresOk) { try { Guetter-Fenetre } catch { $guet.fin = [DateTime]::MinValue } }
         foreach ($e in @($afaire)) {
             if ([DateTime]::UtcNow -lt $e.quand) { continue }
             $afaire.Remove($e)
