@@ -144,6 +144,14 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px;
   .ipad #grille { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(5, minmax(0, 1fr)); }
 }
 
+/* Coucher de soleil, sur l'iPad seulement : les textes passent en brun foncé sur le ciel, la barre des pages reste claire sur la colline */
+.ipad { --fond: #3b1a10; --plan: rgba(110, 45, 5, .16); --haut: rgba(255, 246, 218, .42); --trait: rgba(80, 32, 6, .34); --ivoire: #2b1207; --gris: #552808; --encre: #fff0cf; }
+.ipad #tout { background: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 1000 200%27 preserveAspectRatio=%27none%27%3E%3Cpath fill=%27%23f08432%27 d=%27M0 70C90 40 160 20 250 48S420 92 520 60 700 8 800 34s140 40 200 22V200H0z%27/%3E%3Cpath fill=%27%23dd6526%27 d=%27M0 104C120 78 210 112 330 96S560 60 680 92s210 22 320-8V200H0z%27/%3E%3Cpath fill=%27%233b1a10%27 d=%27M0 141C150 134 260 143 420 139S720 134 840 138s110 3 160 1V200H0z%27/%3E%3C/svg%3E") bottom / 100% 200px no-repeat, radial-gradient(circle at 70% calc(100% - 190px), #fff6cf 0, #ffeeb0 88px, rgba(255, 226, 130, .75) 91px, rgba(255, 205, 95, .38) 210px, rgba(255, 190, 80, 0) 430px), linear-gradient(#f79a3e 0, #fbb04a 34%, #ffc85c 66%, #ffdc80 100%); }
+.ipad #pages { --ivoire: #ffe3a6; --gris: #f3c795; --encre: #2b1207; }
+.ipad .touche { --ivoire: #fff0cf; --encre: #14130f; --plan: #2f160c; --haut: #4a2413; }
+.ipad .touche.vide { background: rgba(110, 45, 5, .14); }
+.ipad .ligne .etoile.oui { color: #a3260f; }
+
 #panneau { display: none; width: 360px; overflow-y: auto; padding: 18px 20px; background: var(--plan); }
 .vuepc #mesures { display: none; }
 .edition #panneau { display: block; }
@@ -396,7 +404,7 @@ section { padding-bottom: 16px; margin-bottom: 18px; border-bottom: 1px solid va
   function batirPc() {
     var m = el('div', { className: 'bloc large' });
     [['cpu', 'Processeur'], ['ram', 'Mémoire'], ['gpu', 'Carte graphique']].forEach(function (c) {
-      var g = document.createElement('div'); g.innerHTML = '<svg viewBox="0 0 119 100" preserveAspectRatio="none"><path fill="#f3f0e8" fill-opacity=".16"/><path fill="none" stroke="#f3f0e8" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>';
+      var g = document.createElement('div'); g.innerHTML = '<svg viewBox="0 0 119 100" preserveAspectRatio="none"><path fill="currentColor" fill-opacity=".16"/><path fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>';
       m.append(el('div', { className: 'mesure', id: 'm-' + c[0] }, [el('span', { textContent: c[1] }), el('b'), g.firstChild]));
     });
     $('pc').append(m, el('div', { className: 'bloc', id: 'lecteur' }, [el('div', { id: 'volume' }), el('div', { id: 'envies' })]), el('div', { className: 'bloc' }, [el('div', { className: 'infos', id: 'infos' })]), el('div', { className: 'bloc', id: 'fenetres', hidden: true }), el('div', { className: 'bloc', id: 'sorties' }, [el('h3', { textContent: 'Sortie audio' })]), blocCopie(), el('div', { className: 'bloc', id: 'son', hidden: true }));
