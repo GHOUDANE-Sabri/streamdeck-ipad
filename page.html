@@ -626,7 +626,7 @@ section { margin-bottom: 26px; }
       if (v === 'texte') { b.valeur = 'Bonjour,'; b.nom = 'Mon texte'; b.icone = 'pencil'; }
       if (v === 'minuteur') { b.valeur = '10'; b.nom = '10 minutes'; b.icone = 'timer'; }
       if (v === 'suite') { b.valeur = 'commande:vscode\npause:3000\ncommande:deezer'; b.nom = 'Ma suite'; b.icone = 'zap'; }
-      if (v === 'deezer') { var g0 = mesPlaylists()[0] || ['playlist:1111143121', 'Top France']; b.valeur = g0[0]; b.nom = g0[1].slice(0, 40); b.icone = 'music'; }
+      if (v === 'deezer') { var g0 = mesPlaylists()[0] || ['playlist:1109890291', 'Top France']; b.valeur = g0[0]; b.nom = g0[1].slice(0, 40); b.icone = 'music'; }
       if (v === 'page') { b.valeur = config.pages[page ? 0 : config.pages.length - 1].nom; b.nom = b.valeur || 'Page'; b.icone = 'folder'; }
       if (v !== 'app' && b.icone === 'app') { b.icone = 'zap'; }
       if (v === 'app') { b.icone = 'app'; b.valeur = infos.apps.length ? infos.apps[0].id : ''; b.nom = infos.apps.length ? infos.apps[0].nom : 'Application'; }
@@ -828,6 +828,14 @@ section { margin-bottom: 26px; }
       } }));
     }
     p.append(z);
+    var nv = el('ul', { className: 'aide' });
+    ['Une touche peut lancer une playlist Deezer, ouvrir une page, écrire un texte, compter un minuteur ou enchaîner plusieurs actions.',
+      'Une icône peut être un émoji, et un raccourci se règle en le faisant au clavier.',
+      'Une page peut s’afficher seule quand une appli passe devant.',
+      'Sur l’iPad, la vue PC montre les fenêtres ouvertes, règle le son de chaque appli et envoie un texte au PC.',
+      'Dans Musique, l’étoile garde une playlist et la barre fait avancer le morceau.'].forEach(function (x) { nv.append(el('li', { textContent: x })); });
+    nv.style.cssText = 'padding-left:18px;line-height:1.5';
+    p.append(el('section', {}, [el('h2', { textContent: 'Ce que tu peux faire' }), nv]));
     reglerDeezer(p);
     var auto = el('input', { type: 'checkbox', checked: !!infos.demarrage, onchange: function () {
       appel('POST', '/demarrage?actif=' + (auto.checked ? 1 : 0)).then(function () { infos.demarrage = auto.checked; message('Enregistré'); }, function (e) { auto.checked = !auto.checked; dire(e); });
