@@ -726,7 +726,7 @@ section { margin-bottom: 26px; }
       })));
     }
     var parts = b.valeur.split('+'), touche = parts.pop();
-    var ecoute = el('input', { readOnly: true, placeholder: 'Clique ici, puis fais le raccourci au clavier', onkeydown: function (e) {
+    var ecoute = el('input', { readOnly: true, placeholder: 'Clique ici et fais-le', onkeydown: function (e) {
       // keyCode suit la disposition du clavier, comme les codes de Windows
       var n = e.keyCode, SPEC = { 13: 'enter', 27: 'esc', 32: 'space', 9: 'tab', 8: 'backspace', 46: 'delete', 38: 'up', 40: 'down', 37: 'left', 39: 'right', 36: 'home', 35: 'end', 33: 'pageup', 34: 'pagedown', 107: 'numplus', 109: 'numminus', 190: 'period' };
       var t = n >= 65 && n <= 90 ? String.fromCharCode(n).toLowerCase() : n >= 48 && n <= 57 ? String(n - 48) : n >= 112 && n <= 135 ? 'f' + (n - 111) : SPEC[n];
