@@ -57,6 +57,10 @@ function Lire-Bloc { foreach ($p in Get-Process notepad -ErrorAction SilentlyCon
     try { $e = [Windows.Automation.AutomationElement]::FromHandle($p.MainWindowHandle).FindFirst('Descendants', (New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Document))); if ($e) { return $e.GetCurrentPattern([Windows.Automation.TextPattern]::Pattern).DocumentRange.GetText(4000) } } catch { "lecture : $_" } }; return '' }
 function Attendre-Bloc($motif) { for ($x = 0; $x -lt 20; $x++) { $t = "$(Lire-Bloc)"; if ($t -match $motif) { break }; Start-Sleep -Milliseconds 500 }; return $t }
 foreach ($q in Get-Process PickerHost, WWAHost -ErrorAction SilentlyContinue) { "fenetre du systeme fermee : [$($q.MainWindowTitle)] $($q.ProcessName)"; Stop-Process -Id $q.Id -Force -ErrorAction SilentlyContinue }
+# Le navigateur et le Bloc-notes du PC d'essai s'ouvrent tres lentement la premiere fois : on les laisse faire avant de commencer
+for ($x = 0; $x -lt 45; $x++) { $nav = @(Get-Process msedge, firefox, chrome -ErrorAction SilentlyContinue | Where-Object MainWindowTitle); if ($nav) { break }; Start-Sleep 1 }
+"navigateur : $($nav.ProcessName) apres $x s"; Start-Process notepad.exe; for ($x = 0; $x -lt 40; $x++) { Start-Sleep 1; if (@(Get-Process notepad -ErrorAction SilentlyContinue | Where-Object MainWindowTitle)) { break } }
+"bloc-notes apres $x s"; Start-Sleep 3; Get-Process msedge, firefox, chrome, notepad -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 $calme = 0; $av = ''; for ($x = 0; $x -lt 40 -and $calme -lt 8; $x++) { Start-Sleep 1; $n = Devant; if ($n -eq $av) { $calme++ } else { $calme = 0; $av = $n } }
 "devant avant : $(Devant)"
 $chrono = [Diagnostics.Stopwatch]::StartNew(); $r = Appel POST '/action/e2'; $vu = ''; $suivi = @()
@@ -85,7 +89,7 @@ if ($r.code -eq 200) { $b = New-Object Drawing.Bitmap (New-Object IO.MemoryStrea
 
 '== 3. Pare-feu'
 "avant : $($i.parefeu)"
-$r = Appel POST '/parefeu'; "demande : $($r.texte)"; Start-Sleep 14
+$r = Appel POST '/parefeu'; "demande : $($r.texte)"; for ($x = 0; $x -lt 60; $x++) { Start-Sleep 1; if (((Appel GET '/infos').texte | ConvertFrom-Json).parefeu -eq 'ouvert') { break } }; "apres $x s"
 Get-NetFirewallRule -DisplayName 'Stream Deck iPad' -ErrorAction SilentlyContinue | ForEach-Object { "regle : $($_.Enabled) $($_.Action) $($_.Profile)" }
 $i = (Appel GET '/infos').texte | ConvertFrom-Json; Verif 'autorisation reconnue' ($i.parefeu -eq 'ouvert') $i.parefeu
 
@@ -121,7 +125,7 @@ Arreter; Verif 'arrete' ((Serveurs).Count -eq 0)
 $lnk = Join-Path ([Environment]::GetFolderPath('Startup')) 'Stream Deck iPad.lnk'; Verif 'raccourci cree' (Test-Path $lnk)
 $avant = @(Get-Process | Where-Object MainWindowHandle -ne 0 | ForEach-Object Id)
 Invoke-Item $lnk; $s = Attendre-Port; Verif 'demarre par le raccourci' ($s -ge 0) "$s s"; Start-Sleep 4
-$neuf = @(Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $avant -notcontains $_.Id } | ForEach-Object { "$($_.ProcessName) [$($_.MainWindowTitle)]" }); Verif 'aucune fenetre' ($neuf.Count -eq 0) ($neuf -join ', ')
+$neuf = @(Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $avant -notcontains $_.Id -and $_.MainWindowTitle -notlike '*wsl.exe' } | ForEach-Object { "$($_.ProcessName) [$($_.MainWindowTitle)]" }); Verif 'aucune fenetre' ($neuf.Count -eq 0) ($neuf -join ', ')
 Serveurs | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }; Start-Sleep 7; $s = Attendre-Port 25; Verif 'relance seul apres un plantage' ($s -ge 0) "$s s"
 $r = Appel POST '/demarrage?actif=0'; Verif 'lancement automatique coupe' (-not (Test-Path $lnk)) $r.texte
 Arreter

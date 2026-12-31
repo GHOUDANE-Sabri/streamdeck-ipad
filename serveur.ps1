@@ -405,6 +405,8 @@ function Presser([int[]]$codes) {
             $e = 0; if ($etendues -contains $c) { $e = 1 }
             [Sdk.Win]::keybd_event([byte]$c, 0, $e, [UIntPtr]::Zero); $faits = @($c) + $faits
         }
+        # Relache trop vite, une appli lente voit la lettre sans le Ctrl
+        if ($codes.Count -gt 1) { Start-Sleep -Milliseconds 40 }
     } finally {
         foreach ($c in $faits) {
             $e = 2; if ($etendues -contains $c) { $e = 3 }
@@ -496,7 +498,7 @@ $afaire = New-Object Collections.ArrayList
 # Le texte est colle : tape lettre par lettre, il arrive abime dans le Bloc-notes de Windows 11
 function Ecrire-Texte([string]$t) {
     try { Copier-Texte $t } catch { [Sdk.Outils]::Ecrire($t); return }
-    Start-Sleep -Milliseconds 50; Raccourci 'ctrl+v'; Start-Sleep -Milliseconds 150
+    Start-Sleep -Milliseconds 50; Raccourci 'ctrl+v'; Start-Sleep -Milliseconds 400
 }
 function Lancer-Suite([string]$texte) {
     $quand = [DateTime]::UtcNow
