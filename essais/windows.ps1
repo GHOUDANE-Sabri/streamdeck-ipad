@@ -12,6 +12,19 @@ function Appel($m, $r, $corps) { $s = '?'; if ($r.Contains('?')) { $s = '&' }; $
 
 $d = Join-Path $env:TEMP 'Stream Deck é & co'; New-Item $d -ItemType Directory -Force | Out-Null
 Copy-Item serveur.ps1, page.html, icones.js, qr.js, icone.png, touches-depart.json, version.json, Lancer.cmd $d
+# Doublure de l'appli Deezer : une page Edge avec les memes sortes de boutons
+@'
+<!DOCTYPE html><meta charset="utf-8"><title>Faux Deezer</title><body style="margin:0;font:20px sans-serif"><h1>Page du titre</h1>
+<button style="width:200px;height:60px" onclick="jouer()">Écouter</button><button>Ajouter</button>
+<div style="position:fixed;bottom:0"><button style="width:300px;height:70px" onclick="document.title='MAUVAIS BOUTON'">Lecture</button></div>
+<script>function jouer(){var n=8000*60,b=new ArrayBuffer(44+n),v=new DataView(b);function s(o,t){for(var i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))}
+s(0,'RIFF');v.setUint32(4,36+n,true);s(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);s(36,'data');v.setUint32(40,n,true);for(var i=0;i<n;i++)v.setUint8(44+i,128+40*Math.sin(i/3));
+var c=document.createElement('canvas');c.width=c.height=300;var g=c.getContext('2d');g.fillStyle='#b493f5';g.fillRect(0,0,300,300);
+var a=new Audio(URL.createObjectURL(new Blob([b],{type:'audio/wav'})));a.play().then(function(){document.title='JOUE';navigator.mediaSession.metadata=new MediaMetadata({title:'Été indien',artist:'Joe',artwork:[{src:c.toDataURL('image/png'),sizes:'300x300',type:'image/png'}]});
+navigator.mediaSession.setActionHandler('seekto',function(e){a.currentTime=e.seekTime});}).catch(function(e){document.title='ERREUR '+e});}</script>
+'@ | Set-Content "$d\faux.html" -Encoding UTF8
+$sv = [IO.File]::ReadAllText("$d\serveur.ps1").Replace('Start-Process "deezer://$chemin"', "Start-Process msedge -ArgumentList '--no-first-run', '--autoplay-policy=no-user-gesture-required', `"--app=file:///`$((Join-Path `$ici 'faux.html').Replace('\','/').Replace(' ','%20').Replace('&','%26'))`"").Replace("`$appliDeezer = 'Deezer'", "`$appliDeezer = 'msedge'").Replace("(Trouver-App 'Deezer*') -or (Test-Path", '$true -or (Test-Path')
+[IO.File]::WriteAllText("$d\serveur.ps1", $sv, (New-Object Text.UTF8Encoding $true))
 Get-ChildItem $d | ForEach-Object { Set-Content -LiteralPath $_.FullName -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3" }
 
 '== 1. Lancement par double-clic sur Lancer.cmd'
@@ -37,9 +50,13 @@ $c.pages[0].boutons[1] = Touche 'e2' 'suite' "commande:bloc-notes`npause:4000`nt
 if ($bloc) { $c.pages[0].boutons[2] = Touche 'e3' 'app' $bloc.id }
 $r = Appel POST '/config' (ConvertTo-Json $c -Depth 8); Verif 'enregistrer' ($r.code -eq 200) $r.texte
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-function Lire-Bloc { $A = [Windows.Automation.AutomationElement]; foreach ($p in Get-Process notepad -ErrorAction SilentlyContinue) { $f = $A::FromHandle($p.MainWindowHandle); foreach ($x in $f.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition)) { try { $t = $x.GetCurrentPattern([Windows.Automation.TextPattern]::Pattern); return $t.DocumentRange.GetText(-1) } catch { } } } }
-$r = Appel POST '/action/e2'; Start-Sleep 7; $t = Lire-Bloc; Verif 'suite : bloc-notes puis texte' ($t -match 'Bonjour : suite' -and $t -match 'fin') "[$t]"
-$r = Appel POST '/action/e1'; Start-Sleep 2; $t = Lire-Bloc; Verif 'texte accentue' ($t.Contains('Été à 5 €') -and $t.Contains('ligne 2')) "[$t]"
+Add-Type -Namespace T -Name W -MemberDefinition '[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern int GetWindowThreadProcessId(IntPtr h, out int p); [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr a, IntPtr b, string c, string t); [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, System.Text.StringBuilder t);'
+function Devant { $p = 0; [void][T.W]::GetWindowThreadProcessId([T.W]::GetForegroundWindow(), [ref]$p); (Get-Process -Id $p).ProcessName }
+function Lire-Bloc { foreach ($p in Get-Process notepad -ErrorAction SilentlyContinue) { $h = [T.W]::FindWindowEx($p.MainWindowHandle, [IntPtr]::Zero, 'Edit', $null); if ($h -ne [IntPtr]::Zero) { $b = New-Object Text.StringBuilder 4000; [void][T.W]::SendMessage($h, 13, [IntPtr]4000, $b); return $b.ToString() } }; return '' }
+"devant avant : $(Devant)"
+$r = Appel POST '/action/e2'; Start-Sleep 7; Verif 'l''appli ouverte passe devant' ((Devant) -eq 'notepad') (Devant)
+$t = Lire-Bloc; Verif 'suite : bloc-notes puis texte' ($t -match 'Bonjour : suite' -and $t -match 'fin') "[$t]"
+$r = Appel POST '/action/e1'; Start-Sleep 2; $t = Lire-Bloc; Verif 'texte accentue' ($t.Contains('Été à 5 € 😀') -and $t.Contains('ligne 2')) "[$t]"
 Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force
 $r = Appel GET '/icone-app/e3'; Add-Type -AssemblyName System.Drawing
 if ($r.code -eq 200) { $b = New-Object Drawing.Bitmap (New-Object IO.MemoryStream(, $r.octets)); $vu = 0; $vide = 0; for ($x = 0; $x -lt 96; $x += 4) { for ($y = 0; $y -lt 96; $y += 4) { if ($b.GetPixel($x, $y).A -eq 0) { $vide++ } else { $vu++ } } }; Verif 'icone d''appli' ($vu -gt 50 -and $vide -gt 20) "pleins $vu vides $vide"; "ICONE64 $([Convert]::ToBase64String($r.octets))" } else { Verif 'icone d''appli' $false "$($r.code) $($r.texte)" }
@@ -50,7 +67,16 @@ $r = Appel POST '/parefeu'; "demande : $($r.texte)"; Start-Sleep 14
 Get-NetFirewallRule -DisplayName 'Stream Deck iPad' -ErrorAction SilentlyContinue | ForEach-Object { "regle : $($_.Enabled) $($_.Action) $($_.Profile)" }
 $i = (Appel GET '/infos').texte | ConvertFrom-Json; Verif 'autorisation reconnue' ($i.parefeu -eq 'ouvert') $i.parefeu
 
-'== 4. Relance Deezer, imitee avec Edge'
+
+'== 4. Musique : page ouverte sans lecture, puis relance par le bouton'
+$r = Appel POST '/deezer/jouer?genre=track&id=123'; "demande $($r.code) $($r.texte)"
+$ok = $false; for ($n = 0; $n -lt 30; $n++) { Start-Sleep 1; $e = (Appel GET '/etat').texte | ConvertFrom-Json; if ($e.media -and $e.media.titre) { $ok = $true; break } }
+Verif 'le titre demarre et s''affiche' ($ok -and $e.media.titre -eq 'Été indien' -and $e.media.artiste -eq 'Joe' -and $e.media.joue) "$n s : $($e.media | ConvertTo-Json -Compress)"
+Get-Process msedge -ErrorAction SilentlyContinue | Where-Object MainWindowTitle | ForEach-Object { "fenetre : $($_.MainWindowTitle)" }
+Start-Sleep 3; $r = Appel GET '/pochette'; Verif 'pochette' ($r.code -eq 200 -and $r.octets.Length -gt 200) "$($r.code) $($r.octets.Length) octets"
+$r = Appel POST '/position?s=40'; Start-Sleep 3; $e = (Appel GET '/etat').texte | ConvertFrom-Json; Verif 'avance dans le titre' ($e.media.position -ge 38 -and $e.media.position -lt 50) "position $($e.media.position) sur $($e.media.duree)"
+$r = Appel POST '/media/lecture'; Start-Sleep 3; $e = (Appel GET '/etat').texte | ConvertFrom-Json; Verif 'pause' ($e.media.joue -eq $false) "joue $($e.media.joue)"
+Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 (Appel GET '/diagnostic').texte
 '== 5. Lancement cache, comme au demarrage de Windows'
 Arreter; Verif 'arrete' ((Serveurs).Count -eq 0)

@@ -24,8 +24,7 @@ Add-Type -Namespace Sdk -Name Win -MemberDefinition @'
 [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
 [DllImport("user32.dll")] public static extern bool LockWorkStation();
 [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
-[DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow();
-[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n);
+[DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(int pid);
 '@
 
 # ---------- Sorties audio (Windows Core Audio) ----------
@@ -367,6 +366,9 @@ $commandes = @{
     'taches'      = { Raccourci 'ctrl+shift+esc' }
     'verrouiller' = { if (-not [Sdk.Win]::LockWorkStation()) { throw 'Windows a refusé le verrouillage.' } }
 }
+# Sans cela, Windows ouvre l'appli derriere les autres fenetres quand la demande vient d'un programme cache
+function Passer-Devant { [Sdk.Win]::keybd_event(0, 0, 0, [UIntPtr]::Zero); [Sdk.Win]::keybd_event(0, 0, 2, [UIntPtr]::Zero); [void][Sdk.Win]::AllowSetForegroundWindow(-1) }
+
 # Une suite est un texte : une etape par ligne, « type:valeur » ou « pause:millisecondes »
 function Lire-Suite([string]$texte) {
     $l = @()
@@ -391,6 +393,7 @@ function Lancer-Suite([string]$texte) {
     }
 }
 function Executer($b) {
+    if ('app', 'site' -ccontains $b.type -or ($b.type -ceq 'commande' -and 'deezer', 'vscode', 'explorateur', 'calculatrice', 'bloc-notes' -ccontains $b.valeur)) { Passer-Devant }
     switch -CaseSensitive ($b.type) {
         'commande'  { & $commandes[$b.valeur] }
         'app'       { Ouvrir-App $b.valeur }
@@ -1026,7 +1029,7 @@ function Traiter($client, [string]$premiere, [string]$corps) {
         'POST /deezer/jouer' {
             $genre = Lire-Param $params 'genre'; $id = Lire-Param $params 'id'
             if ($genre -cnotmatch '^(track|album|playlist)\z' -or $id -cnotmatch '^[0-9]{1,20}\z') { Repondre $client '400 Bad Request' 'text/plain' 'Contenu invalide.'; return }
-            try { Lancer-Deezer $genre $id } catch { Repondre $client '500 Internal Server Error' 'text/plain' "Deezer n'a pas pu s'ouvrir."; return }
+            try { Passer-Devant; Lancer-Deezer $genre $id } catch { Repondre $client '500 Internal Server Error' 'text/plain' "Deezer n'a pas pu s'ouvrir."; return }
             Repondre $client '200 OK' 'text/plain' 'ok'; return
         }
         'GET /deezer/lien' {
