@@ -330,35 +330,18 @@ namespace Sdk {
                 }
             } finally { ReleaseDC(IntPtr.Zero, dc); DeleteObject(h); }
         }
-        [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
-        [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, IntPtr pid);
-        [DllImport("user32.dll")] static extern IntPtr GetKeyboardLayout(uint fil);
-        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern short VkKeyScanEx(char c, IntPtr disposition);
-        [DllImport("user32.dll")] static extern uint MapVirtualKeyEx(uint code, uint genre, IntPtr disposition);
-        [DllImport("user32.dll")] static extern short GetKeyState(int vk);
-        static void Taper(params Entree[] e) { if (SendInput((uint)e.Length, e, Marshal.SizeOf(typeof(Entree))) != e.Length) throw new Exception("Windows a refuse la saisie."); }
-        static Entree Touche(int vk, char c, IntPtr d, bool haut) {
-            Entree e = new Entree(); e.type = 1;
-            if (vk == 0) { e.u.k.code = c; e.u.k.options = 4; } else { e.u.k.vk = (ushort)vk; e.u.k.code = (ushort)MapVirtualKeyEx((uint)vk, 0, d); }
-            if (haut) e.u.k.options |= 2;
-            return e;
-        }
-        // Le Bloc-notes de Windows 11 repete le dernier caractere quand les caracteres « Unicode » arrivent trop vite.
-        // On presse donc la vraie touche du clavier quand elle existe, et on laisse un temps apres les autres caracteres.
+        // Secours si le presse-papiers est pris. Le temps d'attente evite que Windows 11 repete un caractere.
         public static void Ecrire(string texte) {
             texte = texte.Replace("\r\n", "\n");
-            IntPtr d = GetKeyboardLayout(GetWindowThreadProcessId(GetForegroundWindow(), IntPtr.Zero));
-            bool verrouMaj = (GetKeyState(0x14) & 1) != 0;
             foreach (char c in texte) {
-                int vk = 0; bool maj = false;
-                if (c == '\n') vk = 13; else if (c == '\t') vk = 9;
-                else if (!verrouMaj) {
-                    short s = VkKeyScanEx(c, d); int etat = (s >> 8) & 0xFF;
-                    if (s != -1 && etat <= 1 && (MapVirtualKeyEx((uint)(s & 0xFF), 2, d) & 0x80000000) == 0) { vk = s & 0xFF; maj = etat == 1; }
+                Entree[] e = new Entree[2];
+                for (int i = 0; i < 2; i++) {
+                    e[i].type = 1;
+                    if (c == '\n') e[i].u.k.vk = 13; else if (c == '\t') e[i].u.k.vk = 9; else { e[i].u.k.code = c; e[i].u.k.options = 4; }
+                    if (i == 1) e[i].u.k.options |= 2;
                 }
-                if (maj) Taper(Touche(16, c, d, false), Touche(vk, c, d, false), Touche(vk, c, d, true), Touche(16, c, d, true));
-                else Taper(Touche(vk, c, d, false), Touche(vk, c, d, true));
-                System.Threading.Thread.Sleep(vk == 0 ? 25 : 1);
+                if (SendInput(2, e, Marshal.SizeOf(typeof(Entree))) != 2) throw new Exception("Windows a refuse la saisie.");
+                System.Threading.Thread.Sleep(20);
             }
         }
     }
@@ -510,6 +493,11 @@ function Lire-Suite([string]$texte) {
     return , $l
 }
 $afaire = New-Object Collections.ArrayList
+# Le texte est colle : tape lettre par lettre, il arrive abime dans le Bloc-notes de Windows 11
+function Ecrire-Texte([string]$t) {
+    try { Copier-Texte $t } catch { [Sdk.Outils]::Ecrire($t); return }
+    Start-Sleep -Milliseconds 50; Raccourci 'ctrl+v'; Start-Sleep -Milliseconds 150
+}
 function Lancer-Suite([string]$texte) {
     $quand = [DateTime]::UtcNow
     $afaire.Clear()
@@ -526,7 +514,7 @@ function Executer($b) {
         'site'      { Start-Process $b.valeur }
         'raccourci' { Raccourci $b.valeur }
         'audio'     { Choisir-Sortie $b.valeur }
-        'texte'     { [Sdk.Outils]::Ecrire($b.valeur) }
+        'texte'     { Ecrire-Texte $b.valeur }
         'suite'     { Lancer-Suite $b.valeur }
         'deezer'    { $d = $b.valeur.Split(':'); Lancer-Deezer $d[0] $d[1] }
     }
@@ -753,7 +741,7 @@ $fond = [PowerShell]::Create()
     $etat.pret = $true
     while ($true) {
         # Adresses et applis changent apres le demarrage du PC : on les relit de temps en temps
-        if ($tour % 10 -eq 0) {
+        if ($tour % 10 -eq 0 -or -not $etat.ips) {
             try { $etat.ips = @(Get-NetIPConfiguration -ErrorAction Stop | Where-Object { $_.IPv4DefaultGateway } | ForEach-Object { $_.IPv4Address } | ForEach-Object { [string]$_.IPAddress }) } catch { }
         }
         $tour++

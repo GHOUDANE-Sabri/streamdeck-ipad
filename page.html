@@ -660,7 +660,7 @@ section { margin-bottom: 26px; }
       })));
     } else if (b.type === 'texte') {
       var zt = el('textarea', { value: b.valeur, maxLength: 2000, oninput: function () { if (zt.value) { b.valeur = zt.value; maj(); } } });
-      p.append(champ('Texte écrit dans la fenêtre active', zt), el('p', { className: 'aide', textContent: 'N’y mets pas de mot de passe : il serait lisible dans touches.json.' }));
+      p.append(champ('Texte écrit dans la fenêtre active', zt), el('p', { className: 'aide', textContent: 'Le texte est collé, il remplace donc ce que tu avais copié. N’y mets pas de mot de passe : il serait lisible dans touches.json.' }));
     } else if (b.type === 'minuteur') {
       var zm = el('input', { type: 'number', min: 1, max: 999, value: b.valeur, onchange: function () { var n = Math.max(1, Math.min(999, parseInt(zm.value, 10) || 10)); zm.value = n; b.valeur = String(n); maj(); } });
       p.append(champ('Durée en minutes', zm));
