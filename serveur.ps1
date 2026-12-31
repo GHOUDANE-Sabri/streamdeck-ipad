@@ -3,12 +3,29 @@
 # Les touches se modifient uniquement depuis ce PC.
 param([int]$Port = 8765, [switch]$SansEditeur)
 $ErrorActionPreference = 'Stop'
+if ($env:SDK_DEMARRAGE) { $SansEditeur = $true }
 $ici = Split-Path -Parent $MyInvocation.MyCommand.Path
 $utf8 = New-Object Text.UTF8Encoding $false
+$fichierJournal = Join-Path $ici 'journal.txt'
+$cache = [bool]$env:SDK_CACHE
+
+function Noter([string]$texte) {
+    # Trace courte des incidents, pour pouvoir depanner a distance. Jamais la cle.
+    Write-Host "  $texte"
+    try {
+        if ((Test-Path $fichierJournal) -and (Get-Item $fichierJournal).Length -gt 200KB) { Move-Item $fichierJournal "$fichierJournal.ancien" -Force }
+        [IO.File]::AppendAllText($fichierJournal, "$([DateTime]::Now.ToString('yyyy-MM-dd HH:mm:ss')) $texte`r`n", $utf8)
+    } catch { }
+}
+# Windows marque les fichiers telecharges et redemande a chaque lancement : on leve la marque sur ce dossier
+try { Get-ChildItem -LiteralPath $ici -File | Unblock-File -ErrorAction SilentlyContinue } catch { }
 
 Add-Type -Namespace Sdk -Name Win -MemberDefinition @'
 [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
 [DllImport("user32.dll")] public static extern bool LockWorkStation();
+[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+[DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow();
+[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n);
 '@
 
 # ---------- Sorties audio (Windows Core Audio) ----------
@@ -27,7 +44,7 @@ namespace Sdk {
     }
     [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     interface IMMDevice {
-        [PreserveSig] int Activate(ref Guid iid, int ctx, IntPtr p, out IntPtr o);
+        [PreserveSig] int Activate(ref Guid iid, int ctx, IntPtr p, [MarshalAs(UnmanagedType.IUnknown)] out object o);
         [PreserveSig] int OpenPropertyStore(int acces, out IPropertyStore s);
         [PreserveSig] int GetId([MarshalAs(UnmanagedType.LPWStr)] out string id);
     }
@@ -48,9 +65,45 @@ namespace Sdk {
         [PreserveSig] int F6(); [PreserveSig] int F7(); [PreserveSig] int F8(); [PreserveSig] int F9(); [PreserveSig] int F10();
         [PreserveSig] int SetDefaultEndpoint([MarshalAs(UnmanagedType.LPWStr)] string id, int role);
     }
+    [ComImport, Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IAudioEndpointVolume {
+        [PreserveSig] int F1(); [PreserveSig] int F2(); [PreserveSig] int F3(); [PreserveSig] int F4();
+        [PreserveSig] int SetMasterVolumeLevelScalar(float n, IntPtr ctx);
+        [PreserveSig] int F6();
+        [PreserveSig] int GetMasterVolumeLevelScalar(out float n);
+        [PreserveSig] int F8(); [PreserveSig] int F9(); [PreserveSig] int F10(); [PreserveSig] int F11();
+        [PreserveSig] int SetMute([MarshalAs(UnmanagedType.Bool)] bool m, IntPtr ctx);
+        [PreserveSig] int GetMute([MarshalAs(UnmanagedType.Bool)] out bool m);
+    }
+    [ComImport, Guid("87CE5498-68D6-44E5-9215-6DA47EF883D8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface ISimpleAudioVolume {
+        [PreserveSig] int SetMasterVolume(float n, IntPtr ctx);
+        [PreserveSig] int GetMasterVolume(out float n);
+        [PreserveSig] int SetMute([MarshalAs(UnmanagedType.Bool)] bool m, IntPtr ctx);
+        [PreserveSig] int GetMute([MarshalAs(UnmanagedType.Bool)] out bool m);
+    }
+    [ComImport, Guid("bfb7ff88-7239-4fc9-8fa2-07c950be9c6d"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IAudioSessionControl2 {
+        [PreserveSig] int GetState(out int e);
+        [PreserveSig] int F2(); [PreserveSig] int F3(); [PreserveSig] int F4(); [PreserveSig] int F5(); [PreserveSig] int F6();
+        [PreserveSig] int F7(); [PreserveSig] int F8(); [PreserveSig] int F9(); [PreserveSig] int F10(); [PreserveSig] int F11();
+        [PreserveSig] int GetProcessId(out uint pid);
+        [PreserveSig] int IsSystemSoundsSession();
+    }
+    [ComImport, Guid("E2F5BB11-0570-40CA-ACDD-3AA01277DEE8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IAudioSessionEnumerator {
+        [PreserveSig] int GetCount(out int n);
+        [PreserveSig] int GetSession(int i, [MarshalAs(UnmanagedType.IUnknown)] out object s);
+    }
+    [ComImport, Guid("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IAudioSessionManager2 {
+        [PreserveSig] int F1(); [PreserveSig] int F2();
+        [PreserveSig] int GetSessionEnumerator(out IAudioSessionEnumerator e);
+    }
     [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class Enumerateur { }
     [ComImport, Guid("870af99c-171d-4f9e-af0d-e63df40c2bc9")] class Politique { }
     public class Sortie { public string Id; public string Nom; public bool Defaut; }
+    public class SonAppli { public int Pid; public int Volume; public bool Muet; public bool Joue; }
     public static class Audio {
         [DllImport("ole32.dll")] static extern int PropVariantClear(ref Variante v);
         static void Ok(int hr) { if (hr < 0) Marshal.ThrowExceptionForHR(hr); }
@@ -78,6 +131,56 @@ namespace Sdk {
             }
             return l.ToArray();
         }
+        // flux : 0 = ce qu'on entend, 1 = micro
+        static object Activer(int flux, string iid) {
+            IMMDeviceEnumerator e = (IMMDeviceEnumerator)new Enumerateur(); IMMDevice d;
+            if (e.GetDefaultAudioEndpoint(flux, flux == 1 ? 2 : 1, out d) < 0 || d == null) return null;
+            Guid g = new Guid(iid); object o; Ok(d.Activate(ref g, 23, IntPtr.Zero, out o)); return o;
+        }
+        static IAudioEndpointVolume Reglage(int flux) { return (IAudioEndpointVolume)Activer(flux, "5CDF2C82-841E-4546-9722-0CF74078229A"); }
+        // Rend -1 sans appareil, sinon le niveau de 0 a 100, plus 1000 si le son est coupe
+        public static int Lire(int flux) {
+            IAudioEndpointVolume v = Reglage(flux); if (v == null) return -1;
+            float n; bool m; Ok(v.GetMasterVolumeLevelScalar(out n)); Ok(v.GetMute(out m));
+            return (int)Math.Round(n * 100) + (m ? 1000 : 0);
+        }
+        public static void Regler(int flux, int niveau) {
+            IAudioEndpointVolume v = Reglage(flux); if (v == null) throw new Exception("Aucun appareil audio.");
+            Ok(v.SetMasterVolumeLevelScalar(Math.Max(0, Math.Min(100, niveau)) / 100f, IntPtr.Zero));
+        }
+        public static void Couper(int flux, bool oui) {
+            IAudioEndpointVolume v = Reglage(flux); if (v == null) throw new Exception(flux == 1 ? "Aucun micro." : "Aucune sortie audio.");
+            Ok(v.SetMute(oui, IntPtr.Zero));
+        }
+        static List<object> Sessions() {
+            List<object> l = new List<object>();
+            IAudioSessionManager2 g = (IAudioSessionManager2)Activer(0, "77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F");
+            if (g == null) return l;
+            IAudioSessionEnumerator e; Ok(g.GetSessionEnumerator(out e));
+            int n; Ok(e.GetCount(out n));
+            for (int i = 0; i < n; i++) { object s; if (e.GetSession(i, out s) >= 0 && s != null) l.Add(s); }
+            return l;
+        }
+        public static SonAppli[] Applis() {
+            List<SonAppli> l = new List<SonAppli>();
+            foreach (object s in Sessions()) {
+                IAudioSessionControl2 c = (IAudioSessionControl2)s; ISimpleAudioVolume v = (ISimpleAudioVolume)s;
+                int etat; uint pid; float n; bool m;
+                if (c.GetState(out etat) < 0 || etat == 2 || c.IsSystemSoundsSession() == 0 || c.GetProcessId(out pid) < 0 || pid == 0) continue;
+                Ok(v.GetMasterVolume(out n)); Ok(v.GetMute(out m));
+                SonAppli a = new SonAppli(); a.Pid = (int)pid; a.Volume = (int)Math.Round(n * 100); a.Muet = m; a.Joue = etat == 1; l.Add(a);
+            }
+            return l.ToArray();
+        }
+        // niveau de 0 a 100, ou -1 pour ne changer que la coupure
+        public static void ReglerAppli(int[] pids, int niveau, bool muet) {
+            foreach (object s in Sessions()) {
+                uint pid; if (((IAudioSessionControl2)s).GetProcessId(out pid) < 0 || Array.IndexOf(pids, (int)pid) < 0) continue;
+                ISimpleAudioVolume v = (ISimpleAudioVolume)s;
+                if (niveau >= 0) Ok(v.SetMasterVolume(Math.Min(100, niveau) / 100f, IntPtr.Zero));
+                Ok(v.SetMute(muet, IntPtr.Zero));
+            }
+        }
         public static void Choisir(string id) {
             IPolicyConfig p = (IPolicyConfig)new Politique();
             for (int role = 0; role < 3; role++) Ok(p.SetDefaultEndpoint(id, role));
@@ -86,6 +189,100 @@ namespace Sdk {
 }
 '@
 try { Add-Type -TypeDefinition $codeAudio } catch { Write-Host "Le changement de sortie audio est indisponible : $($_.Exception.Message)" }
+
+# Garde-fou : si la lecture du volume faisait planter le programme, elle serait coupee au lancement suivant
+$essaiAudio = Join-Path $ici 'audio-essai'
+$sonOk = $false
+if (Test-Path $essaiAudio) { Noter 'Le reglage precis du volume a pose probleme la derniere fois : il est desactive.' }
+else {
+    try {
+        [IO.File]::WriteAllText($essaiAudio, '1')
+        [void][Sdk.Audio]::Lire(0); [void][Sdk.Audio]::Lire(1); [void][Sdk.Audio]::Applis()
+        $sonOk = $true
+    } catch { Noter "Reglage precis du volume indisponible : $($_.Exception.Message)" }
+    Remove-Item $essaiAudio -Force -ErrorAction SilentlyContinue
+}
+
+# ---------- Saisie de texte et icones des applis ----------
+$codeOutils = @'
+using System;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.IO;
+using System.Runtime.InteropServices;
+namespace Sdk {
+    [ComImport, Guid("bcc18b79-ba16-442f-80c4-8a59c30c463b"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IShellItemImageFactory { [PreserveSig] int GetImage(Taille t, int options, out IntPtr image); }
+    [StructLayout(LayoutKind.Sequential)] public struct Taille { public int L; public int H; }
+    [StructLayout(LayoutKind.Sequential)] public struct EnTete {
+        public int biSize; public int biWidth; public int biHeight; public short biPlanes; public short biBitCount; public int biCompression;
+        public int biSizeImage; public int biX; public int biY; public int biClrUsed; public int biClrImportant; public int couleur;
+    }
+    [StructLayout(LayoutKind.Sequential)] public struct ToucheClavier { public ushort vk; public ushort code; public uint options; public uint temps; public IntPtr extra; }
+    [StructLayout(LayoutKind.Sequential)] public struct Souris { public int x; public int y; public uint d; public uint options; public uint temps; public IntPtr extra; }
+    [StructLayout(LayoutKind.Explicit)] public struct Union { [FieldOffset(0)] public ToucheClavier k; [FieldOffset(0)] public Souris m; }
+    [StructLayout(LayoutKind.Sequential)] public struct Entree { public uint type; public Union u; }
+    public static class Outils {
+        [DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern int SHCreateItemFromParsingName(string nom, IntPtr ctx, ref Guid iid, [MarshalAs(UnmanagedType.Interface)] out IShellItemImageFactory f);
+        [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr h);
+        [DllImport("gdi32.dll")] static extern int GetDIBits(IntPtr dc, IntPtr image, uint debut, uint lignes, byte[] octets, ref EnTete e, uint usage);
+        [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr h);
+        [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr h, IntPtr dc);
+        [DllImport("user32.dll", SetLastError = true)] static extern uint SendInput(uint n, Entree[] e, int taille);
+
+        public static byte[] Icone(string id, int cote) {
+            Guid g = new Guid("bcc18b79-ba16-442f-80c4-8a59c30c463b"); IShellItemImageFactory f;
+            int hr = SHCreateItemFromParsingName("shell:AppsFolder\\" + id, IntPtr.Zero, ref g, out f); if (hr < 0) Marshal.ThrowExceptionForHR(hr);
+            Taille t = new Taille(); t.L = cote; t.H = cote; IntPtr h;
+            hr = f.GetImage(t, 4, out h); if (hr < 0) Marshal.ThrowExceptionForHR(hr);
+            IntPtr dc = GetDC(IntPtr.Zero);
+            try {
+                EnTete e = new EnTete(); e.biSize = 40; e.biWidth = cote; e.biHeight = -cote; e.biPlanes = 1; e.biBitCount = 32;
+                byte[] o = new byte[cote * cote * 4];
+                if (GetDIBits(dc, h, 0, (uint)cote, o, ref e, 0) == 0) throw new Exception("Icone illisible.");
+                bool alpha = false; for (int i = 3; i < o.Length; i += 4) if (o[i] != 0) { alpha = true; break; }
+                if (!alpha) for (int i = 3; i < o.Length; i += 4) o[i] = 255;
+                using (Bitmap b = new Bitmap(cote, cote, PixelFormat.Format32bppPArgb)) {
+                    BitmapData d = b.LockBits(new Rectangle(0, 0, cote, cote), ImageLockMode.WriteOnly, PixelFormat.Format32bppPArgb);
+                    Marshal.Copy(o, 0, d.Scan0, o.Length); b.UnlockBits(d);
+                    using (MemoryStream m = new MemoryStream()) { b.Save(m, ImageFormat.Png); return m.ToArray(); }
+                }
+            } finally { ReleaseDC(IntPtr.Zero, dc); DeleteObject(h); }
+        }
+        public static void Ecrire(string texte) {
+            texte = texte.Replace("\r\n", "\n");
+            foreach (char c in texte) {
+                Entree[] e = new Entree[2];
+                for (int i = 0; i < 2; i++) {
+                    e[i].type = 1;
+                    if (c == '\n') e[i].u.k.vk = 13; else if (c == '\t') e[i].u.k.vk = 9; else { e[i].u.k.code = c; e[i].u.k.options = 4; }
+                    if (i == 1) e[i].u.k.options |= 2;
+                }
+                if (SendInput(2, e, Marshal.SizeOf(typeof(Entree))) != 2) throw new Exception("Windows a refuse la saisie.");
+            }
+        }
+    }
+}
+'@
+try { Add-Type -TypeDefinition $codeOutils -ReferencedAssemblies System.Drawing } catch { Noter "Saisie de texte et icones indisponibles : $($_.Exception.Message)" }
+
+function Basculer([int]$flux) {
+    if (-not $sonOk) { throw "Le reglage du son n'est pas disponible." }
+    $n = [Sdk.Audio]::Lire($flux)
+    if ($n -lt 0) { if ($flux) { throw 'Aucun micro.' } else { throw 'Aucune sortie audio.' } }
+    [Sdk.Audio]::Couper($flux, $n -lt 1000)
+    if ($flux) { $q = 'Micro' } else { $q = 'Son' }
+    if ($n -lt 1000) { $script:retour = "$q coupe" } else { $script:retour = "$q active" }
+    Lire-Son
+}
+function Lire-Son {
+    if (-not $sonOk) { return }
+    try {
+        $v = [Sdk.Audio]::Lire(0); $m = [Sdk.Audio]::Lire(1)
+        if ($v -lt 0) { $etat.volume = $null; $etat.muet = $null } else { $etat.volume = $v % 1000; $etat.muet = $v -ge 1000 }
+        if ($m -lt 0) { $etat.micro = $null } else { $etat.micro = $m -lt 1000 }
+    } catch { }
+}
 
 function Choisir-Sortie([string]$id) {
     # Sans identifiant : passe a la sortie suivante, puis revient a la premiere
@@ -156,11 +353,42 @@ $commandes = @{
     'son-moins'   = { Presser 0xAE }
     'son-plus'    = { Presser 0xAF }
     'audio-suivant' = { Choisir-Sortie '' }
+    'micro'       = { Basculer 1 }
+    'calculatrice' = { Start-Process 'calc.exe' }
+    'bloc-notes'  = { Start-Process 'notepad.exe' }
+    'ecran-noir'  = { [void][Sdk.Win]::PostMessage([IntPtr]0xFFFF, 0x0112, [IntPtr]0xF170, [IntPtr]2) }
+    'veille'      = { Add-Type -AssemblyName System.Windows.Forms; [void][Windows.Forms.Application]::SetSuspendState('Suspend', $false, $false) }
+    'redemarrer'  = { Start-Process 'shutdown.exe' -ArgumentList '/r /t 5' -WindowStyle Hidden }
+    'eteindre'    = { Start-Process 'shutdown.exe' -ArgumentList '/s /t 5' -WindowStyle Hidden }
+    'annuler-arret' = { Start-Process 'shutdown.exe' -ArgumentList '/a' -WindowStyle Hidden }
     'explorateur' = { Start-Process 'explorer.exe' }
     'bureau'      = { Raccourci 'win+d' }
     'capture'     = { Raccourci 'win+shift+s' }
     'taches'      = { Raccourci 'ctrl+shift+esc' }
     'verrouiller' = { if (-not [Sdk.Win]::LockWorkStation()) { throw 'Windows a refuse le verrouillage.' } }
+}
+# Une suite est un texte : une etape par ligne, « type:valeur » ou « pause:millisecondes »
+function Lire-Suite([string]$texte) {
+    $l = @()
+    foreach ($ligne in ($texte -split "`n")) {
+        if (-not $ligne.Trim()) { continue }
+        $i = $ligne.IndexOf(':'); if ($i -lt 1) { throw 'Etape invalide.' }
+        $t = $ligne.Substring(0, $i); $v = $ligne.Substring($i + 1).TrimEnd("`r")
+        if ($t -ceq 'pause') { if ($v -notmatch '^\d{1,5}\z' -or [int]$v -gt 30000) { throw 'Pause invalide.' } }
+        elseif ($t -ceq 'suite' -or -not (Test-Action $t $v)) { throw "Etape invalide : $t." }
+        $l += , @($t, $v)
+    }
+    if (-not $l.Count -or $l.Count -gt 20) { throw 'Une suite compte de 1 a 20 etapes.' }
+    return , $l
+}
+$afaire = New-Object Collections.ArrayList
+function Lancer-Suite([string]$texte) {
+    $quand = [DateTime]::UtcNow
+    $afaire.Clear()
+    foreach ($e in (Lire-Suite $texte)) {
+        if ($e[0] -ceq 'pause') { $quand = $quand.AddMilliseconds([int]$e[1]) }
+        else { [void]$afaire.Add(@{ quand = $quand; b = @{ type = $e[0]; valeur = $e[1]; nom = 'Suite' } }); $quand = $quand.AddMilliseconds(150) }
+    }
 }
 function Executer($b) {
     switch -CaseSensitive ($b.type) {
@@ -169,6 +397,8 @@ function Executer($b) {
         'site'      { Start-Process $b.valeur }
         'raccourci' { Raccourci $b.valeur }
         'audio'     { Choisir-Sortie $b.valeur }
+        'texte'     { [Sdk.Outils]::Ecrire($b.valeur) }
+        'suite'     { Lancer-Suite $b.valeur }
     }
 }
 
@@ -180,10 +410,52 @@ $web = New-Object Net.Http.HttpClient
 $web.Timeout = [TimeSpan]::FromSeconds(8)
 $web.MaxResponseContentBufferSize = 4MB
 
+$appliDeezer = 'Deezer'
+$scriptRelance = {
+    param($etat, $appli, $avant)
+    # L'appli Deezer ouvre parfois la page sans lancer la musique : on appuie alors sur son bouton « Ecouter »
+    try { Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes } catch { $etat.relance = 'indisponible'; return }
+    $A = [Windows.Automation.AutomationElement]; $etat.relance = 'attente'
+    $depart = [DateTime]::UtcNow
+    while (([DateTime]::UtcNow - $depart).TotalSeconds -lt 25) {
+        Start-Sleep -Milliseconds 1000
+        $m = $etat.media
+        if ($m -and $m.joue -and $m.titre -cne $avant) { $etat.relance = 'demarre seul'; return }
+        if (([DateTime]::UtcNow - $depart).TotalSeconds -lt 5) { continue }
+        try {
+            $ids = @(Get-Process -Name $appli -ErrorAction SilentlyContinue | ForEach-Object Id)
+            foreach ($f in $A::RootElement.FindAll('Children', [Windows.Automation.Condition]::TrueCondition)) {
+                if ($ids -notcontains $f.Current.ProcessId) { continue }
+                $bas = $f.Current.BoundingRectangle.Bottom - 110
+                $c = New-Object Windows.Automation.PropertyCondition($A::ControlTypeProperty, [Windows.Automation.ControlType]::Button)
+                $choix = $null; $aire = 0
+                foreach ($b in $f.FindAll('Descendants', $c)) {
+                    $q = $b.Current; $z = $q.BoundingRectangle
+                    # Le lecteur du bas relancerait l'ancien titre : on ne prend que les boutons de la page
+                    if ($q.Name -notmatch '^(Écouter|Lire|Lecture|Jouer|Play|Listen)\b' -or $z.IsEmpty -or $z.Bottom -gt $bas) { continue }
+                    if ($z.Width * $z.Height -gt $aire) { $aire = $z.Width * $z.Height; $choix = $b }
+                }
+                if ($choix) {
+                    $choix.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+                    $etat.relance = "bouton $($choix.Current.Name)"; return
+                }
+            }
+        } catch { $etat.relance = "erreur $($_.Exception.Message)" }
+    }
+    if ($etat.relance -eq 'attente') { $etat.relance = 'bouton introuvable' }
+}
 function Lancer-Deezer([string]$type, [string]$id) {
     $chemin = "www.deezer.com/$type/${id}?autoplay=true"
     if ((Trouver-App 'Deezer*') -or (Test-Path 'Registry::HKEY_CLASSES_ROOT\deezer')) {
-        try { Start-Process "deezer://$chemin"; return } catch { }
+        try {
+            Start-Process "deezer://$chemin"
+            if ($script:relanceur) { [void]$script:relanceur.BeginStop($null, $null) }
+            $avant = ''; if ($etat.media) { $avant = $etat.media.titre }
+            $script:relanceur = [PowerShell]::Create()
+            [void]$script:relanceur.AddScript($scriptRelance).AddArgument($etat).AddArgument($appliDeezer).AddArgument($avant)
+            [void]$script:relanceur.BeginInvoke()
+            return
+        } catch { }
     }
     Start-Process "https://$chemin"
 }
@@ -196,6 +468,19 @@ function Lire-Param([string]$params, [string]$nom) {
 $fichier = Join-Path $ici 'touches.json'
 $script:config = $null; $script:configTexte = ''; $script:version = ''
 
+function Test-Action([string]$type, [string]$valeur) {
+    switch -CaseSensitive ($type) {
+        'commande'  { return $commandes.ContainsKey($valeur) }
+        'app'       { return $valeur -and $valeur -notmatch '["\r\n]' }
+        'site'      { $u = $null; return [Uri]::TryCreate($valeur, [UriKind]::Absolute, [ref]$u) -and ('http', 'https' -contains $u.Scheme) }
+        'raccourci' { return Test-Raccourci $valeur }
+        'audio'     { return $valeur -match '^\{0\.0\.0\.\d+\}\.\{[0-9a-f-]{36}\}\z' }
+        'texte'     { return $valeur.Length -gt 0 }
+        'minuteur'  { return $valeur -match '^\d{1,3}\z' -and [int]$valeur -ge 1 }
+        'suite'     { try { [void](Lire-Suite $valeur); return $true } catch { return $false } }
+    }
+    return $false
+}
 function Verifier-Config([string]$texte) {
     $c = $texte | ConvertFrom-Json
     $pages = @($c.pages)
@@ -206,16 +491,9 @@ function Verifier-Config([string]$texte) {
         foreach ($b in $p.boutons) {
             if ($null -eq $b) { continue }
             foreach ($k in 'id', 'nom', 'icone', 'couleur', 'type', 'valeur') { if ($b.$k -isnot [string]) { throw 'Touche invalide.' } }
-            if ($b.id -cnotmatch '^[a-z0-9]{2,20}\z' -or $b.nom.Length -gt 40 -or $b.valeur.Length -gt 1000) { throw 'Touche invalide.' }
+            if ($b.id -cnotmatch '^[a-z0-9]{2,20}\z' -or $b.nom.Length -gt 40 -or $b.valeur.Length -gt 4000) { throw 'Touche invalide.' }
             if ($b.couleur -cnotmatch '^#[0-9a-f]{6}\z') { throw 'Couleur invalide.' }
-            $ok = switch -CaseSensitive ($b.type) {
-                'commande'  { $commandes.ContainsKey($b.valeur) }
-                'app'       { $b.valeur -notmatch '["\r\n]' }
-                'site'      { $u = $null; [Uri]::TryCreate($b.valeur, [UriKind]::Absolute, [ref]$u) -and ('http', 'https' -contains $u.Scheme) }
-                'raccourci' { Test-Raccourci $b.valeur }
-                'audio'     { $b.valeur -match '^\{0\.0\.0\.\d+\}\.\{[0-9a-f-]{36}\}\z' }
-                default     { $false }
-            }
+            $ok = Test-Action $b.type $b.valeur
             if (-not $ok) { throw "L'action de la touche $($b.nom) est invalide." }
         }
     }
@@ -304,13 +582,43 @@ if ($cle -cnotmatch '^[a-z0-9]{8,}\z') {
 
 # ---------- Mesures et liste des applis, en arriere-plan ----------
 $app = [string](Get-Item (Join-Path $ici 'page.html')).LastWriteTimeUtc.Ticks
-$etat = [hashtable]::Synchronized(@{ cpu = $null; ram = $null; gpu = $null; disque = $null; apps = @(); pret = $false; media = $null; pochette = $null; pochetteType = '' })
+$etat = [hashtable]::Synchronized(@{ cpu = $null; ram = $null; gpu = $null; disque = $null; apps = @(); pret = $false; media = $null; pochette = $null; pochetteType = ''; ips = @(); volume = $null; muet = $null; micro = $null; montee = 0; descente = 0; batterie = $null; secteur = $true; allume = 0; relance = $null; parefeu = ''; verifier = $true; demande = $null })
 $fond = [PowerShell]::Create()
 [void]$fond.AddScript({
-    param($etat)
+    param($etat, $port)
+    $tour = 0
     try { $etat.apps = @(Get-StartApps -ErrorAction Stop | Sort-Object Name | ForEach-Object { @{ nom = [string]$_.Name; id = [string]$_.AppID } }) } catch { }
     $etat.pret = $true
     while ($true) {
+        # Adresses et applis changent apres le demarrage du PC : on les relit de temps en temps
+        if ($tour % 10 -eq 0) {
+            try { $etat.ips = @(Get-NetIPConfiguration -ErrorAction Stop | Where-Object { $_.IPv4DefaultGateway } | ForEach-Object { $_.IPv4Address } | ForEach-Object { [string]$_.IPAddress }) } catch { }
+        }
+        $tour++
+        if ($etat.verifier -or $tour % 60 -eq 0) {
+            # Le pare-feu laisse-t-il entrer l'iPad sur le reseau actuel ?
+            if ($etat.verifier -and $etat.parefeu) { if (++$verifs -gt 30) { $etat.verifier = $false; $verifs = 0 } }
+            try {
+                $fw = New-Object -ComObject HNetCfg.FwPolicy2; $profil = $fw.CurrentProfileTypes; $exe = (Get-Process -Id $PID).Path
+                $oui = $false; $non = $false; $actif = $false
+                foreach ($x in 1, 2, 4) { if (($profil -band $x) -and $fw.FirewallEnabled($x)) { $actif = $true } }
+                foreach ($x in $fw.Rules) {
+                    if ($x.Direction -ne 1 -or -not $x.Enabled -or -not ($x.Profiles -band $profil) -or -not $x.ApplicationName) { continue }
+                    if ([Environment]::ExpandEnvironmentVariables($x.ApplicationName) -ne $exe -or (6, 256 -notcontains $x.Protocol)) { continue }
+                    if ($x.LocalPorts -and $x.LocalPorts -ne '*' -and ($x.LocalPorts -split ',') -notcontains "$port") { continue }
+                    if ($x.Action -eq 1) { $oui = $true } else { $non = $true }
+                }
+                $avant = $etat.parefeu
+                if (-not $actif -or ($oui -and -not $non)) { $etat.parefeu = 'ouvert' } elseif ($non) { $etat.parefeu = 'bloque' } else { $etat.parefeu = 'absent' }
+                if ($etat.parefeu -eq 'ouvert' -or -not $avant) { $etat.verifier = $false }
+            } catch { $etat.parefeu = 'inconnu'; $etat.verifier = $false }
+        }
+        if ($tour % 60 -eq 0) {
+            try {
+                $neuves = @(Get-StartApps -ErrorAction Stop | Sort-Object Name | ForEach-Object { @{ nom = [string]$_.Name; id = [string]$_.AppID } })
+                if ($neuves.Count) { $etat.apps = $neuves }
+            } catch { }
+        }
         try { $etat.cpu = [int](Get-CimInstance Win32_PerfFormattedData_PerfOS_Processor -Filter "Name='_Total'" -ErrorAction Stop).PercentProcessorTime }
         catch { $etat.cpu = $null }
         try {
@@ -322,11 +630,73 @@ $fond = [PowerShell]::Create()
                 Where-Object { $_.Name -like '*engtype_3D' } | Measure-Object UtilizationPercentage -Sum
             if ($g.Count) { $etat.gpu = [int][Math]::Min(100, $g.Sum) } else { $etat.gpu = $null }
         } catch { $etat.gpu = $null }
+        try {
+            $n = Get-CimInstance Win32_PerfFormattedData_Tcpip_NetworkInterface -ErrorAction Stop
+            $etat.descente = [long]($n | Measure-Object BytesReceivedPersec -Sum).Sum; $etat.montee = [long]($n | Measure-Object BytesSentPersec -Sum).Sum
+            $etat.allume = [int]([DateTime]::Now - $m.LastBootUpTime).TotalMinutes
+        } catch { }
+        if ($tour % 10 -eq 1) {
+            try {
+                $bat = @(Get-CimInstance Win32_Battery -ErrorAction Stop)[0]
+                if ($bat) { $etat.batterie = [int]$bat.EstimatedChargeRemaining; $etat.secteur = $bat.BatteryStatus -ne 1 } else { $etat.batterie = $null }
+            } catch { }
+        }
         try { $etat.disque = [int][Math]::Floor((New-Object IO.DriveInfo 'C').AvailableFreeSpace / 1GB) } catch { $etat.disque = $null }
         Start-Sleep -Milliseconds 2000
     }
-}).AddArgument($etat)
+}).AddArgument($etat).AddArgument($Port)
 [void]$fond.BeginInvoke()
+
+# ---------- Lancement a l'ouverture de la session Windows ----------
+$fichierDemarrage = Join-Path $ici 'Demarrage.ps1'
+$dossierDemarrage = [Environment]::GetFolderPath('Startup')
+$raccourci = ''
+if ($dossierDemarrage) { $raccourci = Join-Path $dossierDemarrage 'Stream Deck iPad.lnk' }
+function Test-Demarrage { return [bool]($raccourci -and (Test-Path $raccourci)) }
+# Lance Lancer.cmd sans fenetre, et le relance si le programme s'arrete sur une erreur
+$codeDemarrage = @'
+$env:SDK_DEMARRAGE = '1'; $env:SDK_CACHE = '1'
+$ici = Split-Path -Parent $MyInvocation.MyCommand.Path
+$arret = Join-Path $ici 'arret'
+for ($n = 0; $n -lt 5; $n++) {
+    Remove-Item -LiteralPath $arret -Force -ErrorAction SilentlyContinue
+    $debut = [DateTime]::UtcNow
+    Start-Process cmd.exe -ArgumentList '/d /c Lancer.cmd < nul' -WorkingDirectory $ici -WindowStyle Hidden -Wait
+    if (Test-Path -LiteralPath $arret) { break }
+    if (([DateTime]::UtcNow - $debut).TotalMinutes -gt 10) { $n = 0 }
+    Start-Sleep -Seconds 5
+}
+'@
+function Ecrire-Raccourci {
+    $l = (New-Object -ComObject WScript.Shell).CreateShortcut($raccourci)
+    $l.TargetPath = Join-Path $PSHOME 'powershell.exe'
+    $l.Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$fichierDemarrage`""
+    $l.WorkingDirectory = $ici; $l.WindowStyle = 7
+    $l.Description = 'Stream Deck iPad'
+    $l.Save()
+}
+function Regler-Demarrage([bool]$actif) {
+    if (-not $raccourci) { throw 'Le dossier Demarrage de Windows est introuvable.' }
+    if ($actif) {
+        [IO.File]::WriteAllText($fichierDemarrage, $codeDemarrage, $utf8)
+        Ecrire-Raccourci
+    } elseif (Test-Path $raccourci) { Remove-Item $raccourci -Force }
+}
+$fichierArret = Join-Path $ici 'arret'
+function Marquer-Arret { try { [IO.File]::WriteAllText($fichierArret, '1') } catch { } }
+
+# ---------- Pare-feu : une autorisation, une seule fois ----------
+function Autoriser-PareFeu {
+    $exe = (Get-Process -Id $PID).Path.Replace("'", "''")
+    $c = "Get-NetFirewallApplicationFilter -Program '$exe' -ErrorAction SilentlyContinue | Get-NetFirewallRule | Where-Object { `$_.Direction -eq 'Inbound' -and `$_.Action -eq 'Block' } | Disable-NetFirewallRule; " +
+        "Remove-NetFirewallRule -DisplayName 'Stream Deck iPad' -ErrorAction SilentlyContinue; " +
+        "New-NetFirewallRule -DisplayName 'Stream Deck iPad' -Direction Inbound -Protocol TCP -LocalPort $Port -Program '$exe' -RemoteAddress LocalSubnet -Profile Any -Action Allow"
+    $code = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($c))
+    # Windows demande l'accord de la personne. Lance a part, pour ne pas bloquer les touches pendant ce temps.
+    $lance = "Start-Process powershell.exe -Verb RunAs -WindowStyle Hidden -ArgumentList '-NoProfile -EncodedCommand $code'"
+    Start-Process powershell.exe -WindowStyle Hidden -ArgumentList "-NoProfile -EncodedCommand $([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($lance)))"
+    $etat.verifier = $true
+}
 
 # ---------- Mises a jour, telechargees depuis le depot GitHub du projet ----------
 $source = 'https://raw.githubusercontent.com/GHOUDANE-Sabri/streamdeck-ipad/main'
@@ -344,7 +714,9 @@ $chercheur = [PowerShell]::Create()
     Add-Type -AssemblyName System.Net.Http
     $w = New-Object Net.Http.HttpClient; $w.Timeout = [TimeSpan]::FromSeconds(30); $w.MaxResponseContentBufferSize = 5MB
     $sha = [Security.Cryptography.SHA256]::Create()
+    $essais = 0
     while ($true) {
+        $pause = 1800
         try {
             $brut = $w.GetByteArrayAsync("$source/version.json?t=$([DateTime]::UtcNow.Ticks)").Result
             $v = [Text.Encoding]::UTF8.GetString($brut) | ConvertFrom-Json
@@ -367,8 +739,14 @@ $chercheur = [PowerShell]::Create()
                 $maj.prete = $n
             }
             $maj.erreur = ''
-        } catch { $maj.erreur = $_.Exception.Message }
-        Start-Sleep -Seconds 1800
+            $essais = 100
+        } catch {
+            $maj.erreur = $_.Exception.Message
+            # Au demarrage du PC, le Wi-Fi arrive parfois apres nous
+            $essais++
+            if ($essais -lt 10) { $pause = 15 }
+        }
+        Start-Sleep -Seconds $pause
     }
 }).AddArgument($maj).AddArgument($source).AddArgument($fichiersMaj).AddArgument($numero).AddArgument($dossierNeuf).AddArgument($refusee)
 
@@ -455,15 +833,23 @@ $ecouteMedia = [PowerShell]::Create()
                 $etat.media = @{ titre = $titre; artiste = $artiste; joue = $joue; position = [int]$pos; duree = [int]$dur; image = $image }
             }
         } catch { $gestion = $null; $etat.media = $null }
-        Start-Sleep -Milliseconds 800
+        for ($n = 0; $n -lt 8; $n++) {
+            $d = $etat.demande
+            if ($null -ne $d) {
+                $etat.demande = $null
+                try { [void](Attendre ($choix.TryChangePlaybackPositionAsync([long]($d * 10000000))) ([bool])) } catch { }
+                break
+            }
+            Start-Sleep -Milliseconds 100
+        }
     }
     #FIN-MEDIA
 }).AddArgument($etat)
 [void]$ecouteMedia.BeginInvoke()
 
 # ---------- Serveur ----------
-function Envoyer($client, [string]$statut, [string]$type, [byte[]]$b) {
-    $t = "HTTP/1.1 $statut`r`nContent-Type: $type`r`nContent-Length: $($b.Length)`r`nCache-Control: no-store`r`nX-Content-Type-Options: nosniff`r`nX-Frame-Options: DENY`r`nReferrer-Policy: no-referrer`r`nConnection: close`r`n`r`n"
+function Envoyer($client, [string]$statut, [string]$type, [byte[]]$b, [string]$plus = '') {
+    $t = "HTTP/1.1 $statut`r`nContent-Type: $type`r`nContent-Length: $($b.Length)`r`nCache-Control: no-store`r`nX-Content-Type-Options: nosniff`r`nX-Frame-Options: DENY`r`nReferrer-Policy: no-referrer`r`n${plus}Connection: close`r`n`r`n"
     $h = [Text.Encoding]::ASCII.GetBytes($t)
     $flux = $client.GetStream()
     $flux.Write($h, 0, $h.Length); $flux.Write($b, 0, $b.Length); $flux.Flush()
@@ -477,6 +863,7 @@ function Traiter($client, [string]$premiere, [string]$corps) {
     # Fichiers sans secret
     switch -CaseSensitive ($route) {
         'GET /icones.js' { Repondre-Fichier $client 'text/javascript; charset=utf-8' 'icones.js'; return }
+        'GET /ping'      { Envoyer $client '200 OK' 'text/plain' $utf8.GetBytes('streamdeck') "Access-Control-Allow-Origin: *`r`n"; return }
         'GET /modeles.json' { Repondre-Fichier $client 'application/json; charset=utf-8' 'touches-depart.json'; return }
         'GET /qr.js'     { Repondre-Fichier $client 'text/javascript; charset=utf-8' 'qr.js'; return }
         'GET /icone.png' { Repondre-Fichier $client 'image/png' 'icone.png'; return }
@@ -484,7 +871,7 @@ function Traiter($client, [string]$premiere, [string]$corps) {
     if ($params -cnotmatch '[?&]k=([a-z0-9]+)(&|\z)' -or $Matches[1] -cne $cle) {
         Repondre $client '403 Forbidden' 'text/plain' 'Adresse incomplete ou ancienne : scanne le code affiche sur le PC.'; return
     }
-    if ('GET /editer', 'GET /infos', 'POST /config', 'GET /deezer/lien' -ccontains $route) {
+    if ('GET /editer', 'GET /infos', 'POST /config', 'GET /deezer/lien', 'POST /demarrage', 'POST /parefeu', 'GET /diagnostic' -ccontains $route) {
         if (-not [Net.IPAddress]::IsLoopback($client.Client.RemoteEndPoint.Address)) {
             Repondre $client '403 Forbidden' 'text/plain' 'Les touches se modifient seulement depuis le PC.'; return
         }
@@ -494,12 +881,83 @@ function Traiter($client, [string]$premiere, [string]$corps) {
         'GET /editer' { Repondre-Fichier $client 'text/html; charset=utf-8' 'page.html'; return }
         'GET /config' { Repondre $client '200 OK' 'application/json' $script:configTexte; return }
         'GET /etat'   {
-            Repondre $client '200 OK' 'application/json' (ConvertTo-Json -Compress -InputObject @{ cpu = $etat.cpu; ram = $etat.ram; gpu = $etat.gpu; disque = $etat.disque; version = $script:version; app = $app; media = $etat.media; numero = $numero; maj = $maj.prete }); return
+            Repondre $client '200 OK' 'application/json' (ConvertTo-Json -Compress -InputObject @{ cpu = $etat.cpu; ram = $etat.ram; gpu = $etat.gpu; disque = $etat.disque; version = $script:version; app = $app; media = $etat.media; numero = $numero; maj = $maj.prete; volume = $etat.volume; muet = $etat.muet; micro = $etat.micro; montee = $etat.montee; descente = $etat.descente; batterie = $etat.batterie; secteur = $etat.secteur; allume = $etat.allume; pc = $env:COMPUTERNAME }); return
         }
         'GET /infos'  {
             $sorties = @()
             try { $sorties = @([Sdk.Audio]::Lister() | ForEach-Object { @{ id = $_.Id; nom = $_.Nom } }) } catch { }
-            Repondre $client '200 OK' 'application/json' (ConvertTo-Json -Compress -Depth 4 -InputObject @{ apps = @($etat.apps); adresses = @($adresses); sorties = @($sorties); pret = $etat.pret }); return
+            Repondre $client '200 OK' 'application/json' (ConvertTo-Json -Compress -Depth 4 -InputObject @{ apps = @($etat.apps); adresses = @($etat.ips | Where-Object { $_ } | ForEach-Object { "http://${_}:$Port/?k=$cle" }); demarrage = (Test-Demarrage); parefeu = $etat.parefeu; fixe = "http://$($env:COMPUTERNAME.ToLowerInvariant()).local:$Port/?k=$cle"; son = $sonOk; sorties = @($sorties); pret = $etat.pret }); return
+        }
+        'POST /demarrage' {
+            try { Regler-Demarrage ((Lire-Param $params 'actif') -eq '1'); Repondre $client '200 OK' 'text/plain' 'ok' }
+            catch { Repondre $client '500 Internal Server Error' 'text/plain' "Reglage impossible : $($_.Exception.Message)" }
+            return
+        }
+        'POST /parefeu' {
+            try { Autoriser-PareFeu; Repondre $client '200 OK' 'text/plain' 'ok' }
+            catch { Repondre $client '500 Internal Server Error' 'text/plain' "Autorisation impossible : $($_.Exception.Message)" }
+            return
+        }
+        'GET /diagnostic' {
+            $w = Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue
+            $l = @("Stream Deck iPad, version $numero", "$($w.Caption) $($w.Version), PowerShell $($PSVersionTable.PSVersion)",
+                "Pare-feu : $($etat.parefeu). Son precis : $sonOk (volume $($etat.volume), micro $($etat.micro)). Lancement avec Windows : $(Test-Demarrage), sans fenetre : $cache.",
+                "Reseaux : $(@($etat.ips).Count). Applis : $(@($etat.apps).Count). Deezer installe : $([bool](Trouver-App 'Deezer*')). Derniere relance Deezer : $($etat.relance).",
+                "Musique : $(if ($etat.media) { 'detectee, joue = ' + $etat.media.joue } else { 'aucune' }). Mise a jour : prete = $($maj.prete), erreur = $($maj.erreur)", '--- Journal')
+            if (Test-Path $fichierJournal) { $l += @([IO.File]::ReadAllLines($fichierJournal, $utf8) | Select-Object -Last 60) }
+            Repondre $client '200 OK' 'text/plain' (($l -join "`n").Replace($cle, '***')); return
+        }
+        'GET /son' {
+            $applis = @(); $sorties = @()
+            if ($sonOk) {
+                Lire-Son
+                try {
+                    $sorties = @([Sdk.Audio]::Lister() | ForEach-Object { @{ id = $_.Id; nom = $_.Nom; defaut = $_.Defaut } })
+                    $vus = @{}
+                    foreach ($a in [Sdk.Audio]::Applis()) {
+                        $q = Get-Process -Id $a.Pid -ErrorAction SilentlyContinue; if (-not $q) { continue }
+                        if ($vus.ContainsKey($q.ProcessName)) { $x = $vus[$q.ProcessName]; if ($a.Joue) { $x.joue = $true; $x.volume = $a.Volume; $x.muet = $a.Muet }; continue }
+                        $n = ''; try { $n = [string]$q.MainModule.FileVersionInfo.FileDescription } catch { }
+                        if (-not $n) { $n = $q.ProcessName }
+                        $vus[$q.ProcessName] = @{ id = $q.ProcessName; nom = $n; volume = $a.Volume; muet = $a.Muet; joue = $a.Joue }
+                    }
+                    $applis = @($vus.Values | Sort-Object { $_.nom })
+                } catch { }
+            }
+            Repondre $client '200 OK' 'application/json' (ConvertTo-Json -Compress -Depth 4 -InputObject @{ disponible = $sonOk; volume = $etat.volume; muet = $etat.muet; micro = $etat.micro; sorties = @($sorties); applis = @($applis) }); return
+        }
+        'POST /son' {
+            $qui = Lire-Param $params 'cible'; $v = Lire-Param $params 'volume'; $q = Lire-Param $params 'muet'
+            if (-not $sonOk) { Repondre $client '500 Internal Server Error' 'text/plain' "Le reglage du son n'est pas disponible."; return }
+            if (($v -and $v -notmatch '^\d{1,3}\z') -or ($q -and $q -notmatch '^[01]\z') -or (-not $v -and -not $q)) { Repondre $client '400 Bad Request' 'text/plain' 'Volume invalide.'; return }
+            try {
+                if ($qui -ceq 'pc') {
+                    if ($v) { [Sdk.Audio]::Regler(0, [int]$v); if (-not $q -and [int]$v -gt 0) { [Sdk.Audio]::Couper(0, $false) } }
+                    if ($q) { [Sdk.Audio]::Couper(0, $q -eq '1') }
+                    Lire-Son
+                } else {
+                    $ids = [int[]]@(Get-Process -Name ([Management.Automation.WildcardPattern]::Escape($qui)) -ErrorAction Stop | ForEach-Object Id)
+                    $n = -1; if ($v) { $n = [int]$v }
+                    [Sdk.Audio]::ReglerAppli($ids, $n, $q -eq '1')
+                }
+                Repondre $client '200 OK' 'text/plain' 'ok'
+            } catch { Repondre $client '500 Internal Server Error' 'text/plain' "Volume non change : $($_.Exception.Message)" }
+            return
+        }
+        'POST /sortie' {
+            $script:retour = 'ok'
+            try { Choisir-Sortie (Lire-Param $params 'id'); Repondre $client '200 OK' 'text/plain' $script:retour }
+            catch { Repondre $client '500 Internal Server Error' 'text/plain' $_.Exception.Message }
+            return
+        }
+        'POST /position' {
+            $v = Lire-Param $params 's'
+            if ($v -notmatch '^\d{1,6}\z') { Repondre $client '400 Bad Request' 'text/plain' 'Position invalide.'; return }
+            $etat.demande = [int]$v; Repondre $client '200 OK' 'text/plain' 'ok'; return
+        }
+        'POST /minuteur-fini' {
+            if ($zone) { try { $zone.ShowBalloonTip(8000, 'Minuteur termine', 'Le minuteur de ton iPad est arrive a zero.', 'Info') } catch { } }
+            Repondre $client '200 OK' 'text/plain' 'ok'; return
         }
         'POST /maj' {
             try { Installer-Maj; Repondre $client '200 OK' 'text/plain' 'ok' }
@@ -513,13 +971,35 @@ function Traiter($client, [string]$premiere, [string]$corps) {
         }
         'GET /deezer/recherche' {
             $q = Lire-Param $params 'q'; $genre = Lire-Param $params 'genre'
-            if (-not $q.Trim() -or $q.Length -gt 200 -or $genre -cnotmatch '^(track|album|playlist)\z') { Repondre $client '400 Bad Request' 'text/plain' 'Recherche invalide.'; return }
+            if (-not $q.Trim() -or $q.Length -gt 200 -or $genre -cnotmatch '^(track|album|playlist|artist)\z') { Repondre $client '400 Bad Request' 'text/plain' 'Recherche invalide.'; return }
             $script:differe = $web.GetByteArrayAsync("$apiDeezer/search/${genre}?limit=40&q=$([Uri]::EscapeDataString($q))"); return
         }
         'GET /deezer/playlists' {
             $profil = [string]$script:config.deezer.profil
             if (-not $profil) { Repondre $client '200 OK' 'application/json' '{"data":[]}'; return }
             $script:differe = $web.GetByteArrayAsync("$apiDeezer/user/$profil/playlists?limit=100"); return
+        }
+        'GET /deezer/tendances' { $script:differe = $web.GetByteArrayAsync("$apiDeezer/chart/0/tracks?limit=50"); return }
+        'GET /deezer/artiste' {
+            $id = Lire-Param $params 'id'
+            if ($id -cnotmatch '^[0-9]{1,20}\z') { Repondre $client '400 Bad Request' 'text/plain' 'Artiste invalide.'; return }
+            $script:differe = $web.GetByteArrayAsync("$apiDeezer/artist/$id/top?limit=50"); return
+        }
+        'POST /deezer/favori' {
+            # Depuis l'iPad : ajoute ou retire une playlist ou un album de « Mes playlists », rien d'autre
+            $genre = Lire-Param $params 'genre'; $id = Lire-Param $params 'id'; $nom = Lire-Param $params 'nom'
+            try {
+                if (-not $nom.Trim() -or $nom.Length -gt 60) { $nom = $nom.Substring(0, [Math]::Min(60, $nom.Length)); if (-not $nom.Trim()) { throw 'Nom manquant.' } }
+                $c = $script:configTexte | ConvertFrom-Json
+                $dz = $c.deezer; if (-not $dz) { $dz = [pscustomobject]@{ profil = ''; favoris = @() } }
+                $reste = @($dz.favoris | Where-Object { $_ -and -not ($_.type -ceq $genre -and [string]$_.id -eq $id) })
+                if ((Lire-Param $params 'oui') -eq '1') { $reste += [pscustomobject]@{ type = $genre; id = $id; nom = $nom } }
+                $c | Add-Member -NotePropertyName deezer -NotePropertyValue ([pscustomobject]@{ profil = [string]$dz.profil; favoris = @($reste) }) -Force
+                $t = ConvertTo-Json -InputObject $c -Depth 8
+                Adopter $t; [IO.File]::WriteAllText($fichier, $t, $utf8)
+                Repondre $client '200 OK' 'text/plain' 'ok'
+            } catch { Repondre $client '400 Bad Request' 'text/plain' "Non enregistre : $($_.Exception.Message)" }
+            return
         }
         'GET /deezer/contenu' {
             $genre = Lire-Param $params 'genre'; $id = Lire-Param $params 'id'
@@ -552,6 +1032,20 @@ function Traiter($client, [string]$premiere, [string]$corps) {
             return
         }
     }
+    if ($route -cmatch '^GET /icone-app/([a-z0-9]+)\z') {
+        $id = $Matches[1]; $appli = Lire-Param $params 'app'
+        # L'editeur demande l'icone d'une appli ; l'iPad, celle d'une touche enregistree
+        if ($id -ceq 'choix') { $a = @($etat.apps | Where-Object { $_.id -eq $appli })[0]; if ($a) { $appli = $a.id } else { $appli = '' } }
+        else {
+            $b = @($script:config.pages | ForEach-Object { $_.boutons } | Where-Object { $_ -and $_.id -ceq $id })[0]; $appli = ''
+            if ($b -and $b.type -ceq 'app') { $appli = $b.valeur }
+            elseif ($b -and $b.valeur -ceq 'deezer') { $appli = (Trouver-App 'Deezer*').id }
+            elseif ($b -and $b.valeur -ceq 'vscode') { $appli = (Trouver-App 'Visual Studio Code*').id }
+        }
+        if ($appli -and -not $icones.ContainsKey($appli)) { try { $icones[$appli] = [Sdk.Outils]::Icone($appli, 96) } catch { $icones[$appli] = $null } }
+        if ($appli -and $icones[$appli]) { Envoyer $client '200 OK' 'image/png' $icones[$appli] } else { Repondre $client '404 Not Found' 'text/plain' "Pas d'icone" }
+        return
+    }
     if ($route -cmatch '^POST /media/(lecture|precedent|suivant|son-moins|son-plus|muet)\z') {
         try { & $commandes[$Matches[1]] | Out-Null } catch { Repondre $client '500 Internal Server Error' 'text/plain' $_.Exception.Message; return }
         Repondre $client '200 OK' 'text/plain' 'ok'; return
@@ -562,24 +1056,34 @@ function Traiter($client, [string]$premiere, [string]$corps) {
         if ($b) {
             $script:retour = 'ok'
             try { Executer $b | Out-Null }
-            catch { Write-Host "$($b.nom) : $($_.Exception.Message)"; Repondre $client '500 Internal Server Error' 'text/plain' $_.Exception.Message; return }
+            catch { Noter "Touche $($b.nom) : $($_.Exception.Message)"; Repondre $client '500 Internal Server Error' 'text/plain' $_.Exception.Message; return }
             Repondre $client '200 OK' 'text/plain' $script:retour; return
         }
     }
     Repondre $client '404 Not Found' 'text/plain' 'Introuvable'
 }
 
+$icones = @{}
 $ecoute = New-Object Net.Sockets.TcpListener ([Net.IPAddress]::Any), $Port
-try { $ecoute.Start() } catch { Write-Host "Le port $Port est deja pris. Ferme l'autre fenetre du Stream Deck ou du tableau de bord, puis relance."; exit 1 }
+$editeur = "http://127.0.0.1:$Port/editer?k=$cle"
+try { $ecoute.Start() } catch {
+    Write-Host "  Le Stream Deck tourne deja (port $Port)."
+    if ($cache) { Marquer-Arret }
+    if (-not $SansEditeur -and -not (Test-Path $temoin)) { Write-Host '  Sa page de reglage va s''ouvrir.'; try { Start-Process $editeur } catch { } }
+    exit 1
+}
 
 # Le serveur ecoute : une mise a jour qui arrive ici a bien demarre
-if (Test-Path $temoin) { Remove-Item $temoin -Force; Write-Host "  Mise a jour installee : version $numero." }
+if (Test-Path $temoin) { Remove-Item $temoin -Force; Noter "Mise a jour installee : version $numero." }
 [void]$chercheur.BeginInvoke()
+# Active une seule fois ; ensuite, la case de la page de reglage decide
+$dejaRegle = Join-Path $ici 'demarrage-regle'
+try {
+    if (-not (Test-Path $dejaRegle)) { Regler-Demarrage $true; [IO.File]::WriteAllText($dejaRegle, '1'); Write-Host '  Le Stream Deck se lancera avec Windows.' }
+    elseif (Test-Demarrage) { Regler-Demarrage $true }
+} catch { Noter "Lancement automatique non regle : $($_.Exception.Message)" }
 $arrivee = [DateTime]::UtcNow
 
-$adresses = @()
-try { $adresses = @(Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway } | ForEach-Object { $_.IPv4Address } | ForEach-Object { "http://$($_.IPAddress):$Port/?k=$cle" }) } catch { }
-$editeur = "http://127.0.0.1:$Port/editer?k=$cle"
 Write-Host ''
 Write-Host '  Le Stream Deck tourne. Pour le regler ou connecter l''iPad, ouvre sur ce PC :'
 Write-Host "     $editeur" -ForegroundColor Green
@@ -587,15 +1091,41 @@ Write-Host ''
 Write-Host '  Laisse cette fenetre ouverte (tu peux la reduire). La fermer arrete tout.'
 if (-not $SansEditeur) { try { Start-Process $editeur } catch { } }
 
+# ---------- Icone pres de l'horloge ----------
+$zone = $null
+try {
+    Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+    $zone = New-Object Windows.Forms.NotifyIcon
+    $img = New-Object Drawing.Bitmap (New-Object Drawing.Bitmap (Join-Path $ici 'icone.png')), 32, 32
+    $zone.Icon = [Drawing.Icon]::FromHandle($img.GetHicon()); $zone.Text = 'Stream Deck iPad'
+    $menu = New-Object Windows.Forms.ContextMenuStrip
+    $menu.Items.Add('Regler les touches').add_Click({ try { Start-Process $editeur } catch { } })
+    $menu.Items.Add('Relancer').add_Click({ $script:relancer = $true })
+    $menu.Items.Add('Quitter').add_Click({ $script:quitter = $true })
+    $zone.ContextMenuStrip = $menu
+    $zone.add_MouseDoubleClick({ try { Start-Process $editeur } catch { } })
+    $zone.Visible = $true
+} catch { $zone = $null; if ($env:OS -eq 'Windows_NT') { Noter "Icone pres de l'horloge indisponible : $($_.Exception.Message)" } }
+$script:quitter = $false
+$sonLu = [DateTime]::MinValue
+Noter "Demarrage, version $numero"
+
 # Safari ouvre parfois des connexions vides : on ne lit que celles qui ont parle.
 $attente = New-Object Collections.ArrayList
 $tampon = New-Object byte[] 65536
 $taches = New-Object Collections.ArrayList
 $script:differe = $null
 try {
-    while (-not $script:relancer) {
+    while (-not $script:relancer -and -not $script:quitter) {
+        if ($zone) { [Windows.Forms.Application]::DoEvents() }
+        if (([DateTime]::UtcNow - $sonLu).TotalSeconds -gt 1) { $sonLu = [DateTime]::UtcNow; Lire-Son }
+        foreach ($e in @($afaire)) {
+            if ([DateTime]::UtcNow -lt $e.quand) { continue }
+            $afaire.Remove($e)
+            try { [void](Executer $e.b) } catch { Noter "Suite, etape $($e.b.type) : $($_.Exception.Message)" }
+        }
         # Une mise a jour trouvee juste apres le lancement s'installe seule. Plus tard, un bouton le propose.
-        if ($maj.prete -and ([DateTime]::UtcNow - $arrivee).TotalSeconds -lt 60) { try { Installer-Maj } catch { $maj.prete = 0; Write-Host "  Mise a jour impossible : $($_.Exception.Message)" } }
+        if ($maj.prete -and ([DateTime]::UtcNow - $arrivee).TotalSeconds -lt 180) { try { Installer-Maj } catch { $maj.prete = 0; Write-Host "  Mise a jour impossible : $($_.Exception.Message)" } }
         while ($ecoute.Pending()) {
             $c = $ecoute.AcceptTcpClient(); $c.SendTimeout = 2000; $c.NoDelay = $true
             if ($attente.Count -ge 50) { $c.Close(); continue }
@@ -644,4 +1174,7 @@ try {
         Start-Sleep -Milliseconds 10
     }
 } finally { $ecoute.Stop(); [void]$chercheur.BeginStop($null, $null); [void]$fond.BeginStop($null, $null); [void]$ecouteMedia.BeginStop($null, $null) }
+if ($zone) { $zone.Visible = $false; $zone.Dispose() }
 if ($script:relancer) { [Environment]::Exit(42) }
+Marquer-Arret
+[Environment]::Exit(0)

@@ -3,3 +3,10 @@ touches.json
 touches-*.json
 !touches-depart.json
 maj-*
+Demarrage.cmd
+demarrage-regle
+Demarrage.ps1
+journal*
+arret
+audio-essai
+resultats/
