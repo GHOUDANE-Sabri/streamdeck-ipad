@@ -61,7 +61,7 @@ foreach ($q in Get-Process PickerHost, WWAHost -ErrorAction SilentlyContinue) { 
 # Le navigateur et le Bloc-notes du PC d'essai s'ouvrent tres lentement la premiere fois : on les laisse faire avant de commencer
 for ($x = 0; $x -lt 45; $x++) { $nav = @(Get-Process msedge, firefox, chrome -ErrorAction SilentlyContinue | Where-Object MainWindowTitle); if ($nav) { break }; Start-Sleep 1 }
 "navigateur : $($nav.ProcessName) apres $x s"; Start-Process notepad.exe; for ($x = 0; $x -lt 40; $x++) { Start-Sleep 1; if (@(Get-Process notepad -ErrorAction SilentlyContinue | Where-Object MainWindowTitle)) { break } }
-"bloc-notes apres $x s"; Start-Sleep 3; Get-Process msedge, firefox, chrome, notepad -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+"bloc-notes apres $x s"; Start-Sleep 3; Get-Process msedge, firefox, chrome, notepad, wsl -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 $calme = 0; $av = ''; for ($x = 0; $x -lt 40 -and $calme -lt 8; $x++) { Start-Sleep 1; $n = Devant; if ($n -eq $av) { $calme++ } else { $calme = 0; $av = $n } }
 "devant avant : $(Devant)"
 $chrono = [Diagnostics.Stopwatch]::StartNew(); $r = Appel POST '/action/e2'; $vu = ''; $suivi = @()
@@ -74,7 +74,7 @@ Add-Type -ReferencedAssemblies System.Windows.Forms, System.Drawing -TypeDefinit
 $jeu = New-Object Jeu; $jeu.Text = 'Faux jeu'; $jeu.TopMost = $true; $jeu.Show(); [void][T.R]::SetForegroundWindow($jeu.Handle); $jeu.Activate()
 function Tourner($ms) { $z = [Diagnostics.Stopwatch]::StartNew(); while ($z.ElapsedMilliseconds -lt $ms) { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 5 } }
 $c2 = (Appel GET '/config').texte | ConvertFrom-Json; $c2.pages[0].boutons[6] = Touche 'g1' 'raccourci' 'z'; $c2.pages[0].boutons[7] = Touche 'g2' 'raccourci' 'up'; $c2.pages[0].boutons[8] = Touche 'g3' 'raccourci' 'f13'; $r = Appel POST '/config' (ConvertTo-Json $c2 -Depth 8)
-Tourner 500; "faux jeu devant : $(Devant)"
+$w = New-Object Net.WebClient; $null = $w.UploadStringTaskAsync("$u/fenetre?id=$($jeu.Handle.ToInt64())&k=$k", ''); Tourner 1500; "faux jeu devant : $(Devant)"
 foreach ($g in 'g1', 'g2', 'g3') { $w = New-Object Net.WebClient; $null = $w.UploadStringTaskAsync("$u/action/${g}?k=$k", ''); Tourner 700 }
 Verif 'touches lues par un jeu' ($jeu.Vu -match '90/44/' -and $jeu.Vu -match '38/328/' -and $jeu.Vu -match '124/100/') $jeu.Vu
 $jeu.Close()
