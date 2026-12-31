@@ -265,7 +265,7 @@ section { padding-bottom: 16px; margin-bottom: 18px; border-bottom: 1px solid va
     var g = $('grille'); g.textContent = '';
     for (var i = 0; i < 15; i++) { g.append(tuile(config.pages[page].boutons[i], i)); }
     if (!edition) { eclairer(); battre(); }
-    document.body.classList.toggle('sombre', config.style === 'sombre');
+    document.body.classList.toggle('sombre', config.style !== 'plein');
     var p = $('pages'), defile = p.scrollLeft; p.textContent = '';
     if (majPrete) { p.append(el('button', { className: 'maj', textContent: 'Mettre à jour', onclick: installer })); }
     if (!edition) { p.append(el('button', { textContent: 'PC', className: 'debut' + (vuePc ? ' active' : ''), onclick: function () { voirMusique(false); voirPc(true); dessiner(); } })); }
@@ -901,7 +901,7 @@ section { padding-bottom: 16px; margin-bottom: 18px; border-bottom: 1px solid va
     } });
     auto.style.cssText = 'display:inline;width:auto;height:auto;margin:0 8px 0 0';
     p.append(el('section', {}, [el('h2', { textContent: 'Démarrage' }), el('label', {}, [auto, 'Lancer le Stream Deck avec Windows'])]));
-    p.append(el('section', {}, [el('h2', { textContent: 'Affichage sur l’iPad' }), champ('Touches', liste([['plein', 'En couleur'], ['sombre', 'Sombres, avec un trait de couleur']], config.style === 'sombre' ? 'sombre' : 'plein', function (v) { config.style = v; maj(); dessiner(); })), champ('Afficher l’horloge sur l’iPad', liste([['0', 'Jamais'], ['5', 'Après 5 minutes sans toucher'], ['10', 'Après 10 minutes'], ['30', 'Après 30 minutes']], String(typeof config.repos === 'number' ? config.repos : 10), function (v) { config.repos = Number(v); maj(); })),
+    p.append(el('section', {}, [el('h2', { textContent: 'Affichage sur l’iPad' }), champ('Touches', liste([['plein', 'En couleur'], ['sombre', 'Sombres, avec un trait de couleur']], config.style === 'plein' ? 'plein' : 'sombre', function (v) { config.style = v; maj(); dessiner(); })), champ('Afficher l’horloge sur l’iPad', liste([['0', 'Jamais'], ['5', 'Après 5 minutes sans toucher'], ['10', 'Après 10 minutes'], ['30', 'Après 30 minutes']], String(typeof config.repos === 'number' ? config.repos : 10), function (v) { config.repos = Number(v); maj(); })),
       champ('Quand je ne touche pas l’iPad', liste([['non', 'Garder l’écran allumé'], ['oui', 'Le laisser se mettre en veille']], config.veille === true ? 'oui' : 'non', function (v) { config.veille = v === 'oui'; maj(); })),
       el('p', { className: 'aide', textContent: 'L’écran reste allumé après ta première touche. Laisse l’iPad branché. Si tu écoutes de la musique sur l’iPad lui-même, elle peut s’arrêter : choisis alors la veille.' })]));
     var sv = el('section', {}, [el('h2', { textContent: 'Sauvegarde' })]);
