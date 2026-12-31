@@ -10,7 +10,7 @@ concurrency:
 jobs:
   windows:
     runs-on: windows-latest
-    timeout-minutes: 8
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - name: Essais avec Windows PowerShell 5.1
@@ -18,7 +18,7 @@ jobs:
         run: |
           $p = Start-Process powershell.exe -ArgumentList '-NoProfile -ExecutionPolicy Bypass -File essais\windows.ps1' -PassThru -RedirectStandardOutput sortie.txt -RedirectStandardError erreurs.txt -WindowStyle Hidden
           $null = $p.Handle
-          $fini = $p.WaitForExit(240000)
+          $fini = $p.WaitForExit(330000)
           if (-not $fini) { Get-CimInstance Win32_Process | Where-Object CommandLine -match 'serveur|Lancer|Demarrage|windows.ps1|notepad|calc' | ForEach-Object { "PROC $($_.ProcessId) $($_.ParentProcessId) $($_.CommandLine)" } }
           Get-Content sortie.txt -Encoding UTF8; '--- erreurs'; Get-Content erreurs.txt
           Get-ChildItem $env:TEMP -Filter 'Stream Deck*' | ForEach-Object { Get-Content -LiteralPath "$($_.FullName)\journal.txt" -Encoding UTF8 }

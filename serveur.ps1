@@ -431,11 +431,12 @@ $scriptRelance = {
                 if ($ids -notcontains $f.Current.ProcessId) { continue }
                 $bas = $f.Current.BoundingRectangle.Bottom - 110
                 $c = New-Object Windows.Automation.PropertyCondition($A::ControlTypeProperty, [Windows.Automation.ControlType]::Button)
-                $choix = $null; $aire = 0
+                $choix = $null; $aire = 0; $noms = @()
                 foreach ($b in $f.FindAll('Descendants', $c)) {
                     $q = $b.Current; $z = $q.BoundingRectangle
+                    if ($noms.Count -lt 15 -and $q.Name) { $noms += $q.Name.Substring(0, [Math]::Min(25, $q.Name.Length)) }
                     # Le lecteur du bas relancerait l'ancien titre : on ne prend que les boutons de la page
-                    if ($q.Name -notmatch '^(Écouter|Lire|Lecture|Jouer|Play|Listen)\b' -or $z.IsEmpty -or $z.Bottom -gt $bas) { continue }
+                    if ($q.Name -notmatch '^(Écouter|Lire|Lecture|Jouer|Lancer|Tout lire|Mettre en lecture|Play|Listen)\b' -or $z.IsEmpty -or $z.Bottom -gt $bas) { continue }
                     if ($z.Width * $z.Height -gt $aire) { $aire = $z.Width * $z.Height; $choix = $b }
                 }
                 if ($choix) {
@@ -445,7 +446,7 @@ $scriptRelance = {
             }
         } catch { $etat.relance = "erreur $($_.Exception.Message)" }
     }
-    if ($etat.relance -eq 'attente') { $etat.relance = 'bouton introuvable' }
+    if ($etat.relance -eq 'attente') { $etat.relance = "bouton introuvable parmi : $($noms -join ', ')" }
 }
 function Lancer-Deezer([string]$type, [string]$id) {
     $chemin = "www.deezer.com/$type/${id}?autoplay=true"

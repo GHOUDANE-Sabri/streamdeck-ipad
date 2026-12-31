@@ -79,6 +79,10 @@ $r = Appel POST '/position?s=40'; Start-Sleep 3; $e = (Appel GET '/etat').texte 
 $r = Appel POST '/media/lecture'; Start-Sleep 3; $e = (Appel GET '/etat').texte | ConvertFrom-Json; Verif 'pause' ($e.media.joue -eq $false) "joue $($e.media.joue)"
 Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 (Appel GET '/diagnostic').texte
+$p = Get-Process -Id (Serveurs)[0].ProcessId; $c0 = $p.TotalProcessorTime.TotalSeconds; $w = [Diagnostics.Stopwatch]::StartNew()
+$t = @(); while ($w.Elapsed.TotalSeconds -lt 15) { $x = [Diagnostics.Stopwatch]::StartNew(); $null = Appel GET '/etat'; $t += $x.ElapsedMilliseconds; Start-Sleep -Milliseconds 900 }
+$p.Refresh(); $cpu = 100 * ($p.TotalProcessorTime.TotalSeconds - $c0) / $w.Elapsed.TotalSeconds / [Environment]::ProcessorCount
+Verif 'leger' ($cpu -lt 8) ("processeur {0:n1} % de {1} coeurs, memoire {2:n0} Mo, reponse mediane {3} ms" -f $cpu, [Environment]::ProcessorCount, ($p.WorkingSet64 / 1MB), ($t | Sort-Object)[[int]($t.Count / 2)])
 '== 5. Lancement cache, comme au demarrage de Windows'
 Arreter; Verif 'arrete' ((Serveurs).Count -eq 0)
 $lnk = Join-Path ([Environment]::GetFolderPath('Startup')) 'Stream Deck iPad.lnk'; Verif 'raccourci cree' (Test-Path $lnk)
@@ -87,6 +91,29 @@ Invoke-Item $lnk; $s = Attendre-Port; Verif 'demarre par le raccourci' ($s -ge 0
 $neuf = @(Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $avant -notcontains $_.Id } | ForEach-Object { "$($_.ProcessName) [$($_.MainWindowTitle)]" }); Verif 'aucune fenetre' ($neuf.Count -eq 0) ($neuf -join ', ')
 Serveurs | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }; Start-Sleep 7; $s = Attendre-Port 25; Verif 'relance seul apres un plantage' ($s -ge 0) "$s s"
 $r = Appel POST '/demarrage?actif=0'; Verif 'lancement automatique coupe' (-not (Test-Path $lnk)) $r.texte
+Arreter
+'== 6. Mise a jour depuis la version en ligne, puis version cassee'
+git fetch -q --depth 1 origin main 2>&1 | Out-Null
+$m = Join-Path $env:TEMP 'maj essai'; $depot = 'C:\depot'; New-Item $m, $depot -ItemType Directory -Force | Out-Null
+$noms = 'serveur.ps1', 'page.html', 'icones.js', 'qr.js', 'icone.png', 'touches-depart.json', 'version.json', 'Lancer.cmd'
+cmd /c "git archive --format=zip -o C:\ancien.zip FETCH_HEAD"; Expand-Archive C:\ancien.zip $m -Force
+Copy-Item $noms $depot; $py = (Get-Command python).Source
+function Rediriger($f) { $x = [IO.File]::ReadAllText($f); $x = $x -replace 'https://raw\.githubusercontent\.com/GHOUDANE-Sabri/streamdeck-ipad/main', 'http://127.0.0.1:9912'; $x = $x.Replace('$pause = 1800', '$pause = 3'); [IO.File]::WriteAllText($f, $x, (New-Object Text.UTF8Encoding $true)) }
+Rediriger "$m\serveur.ps1"; Rediriger "$depot\serveur.ps1"
+$c = [IO.File]::ReadAllText("$m\touches-depart.json") | ConvertFrom-Json; $c.pages[0].boutons[0].nom = 'Ma touche été'; [IO.File]::WriteAllText("$m\touches.json", (ConvertTo-Json $c -Depth 8))
+& $py essais/../publier.py $depot 7
+$web = Start-Process $py -ArgumentList '-m http.server 9912 --bind 127.0.0.1' -WorkingDirectory $depot -PassThru -WindowStyle Hidden
+$ancien = ([IO.File]::ReadAllText("$m\version.json") | ConvertFrom-Json).version
+Start-Process cmd.exe -ArgumentList '/c Lancer.cmd' -WorkingDirectory $m -WindowStyle Minimized
+function Numero { try { ((Appel GET '/etat').texte | ConvertFrom-Json).numero } catch { 0 } }
+$n = 0; for ($x = 0; $x -lt 40 -and $n -ne 7; $x++) { Start-Sleep 1; if (Test-Path "$m\cle.txt") { $k = [IO.File]::ReadAllText("$m\cle.txt").Trim(); $n = Numero } }
+Verif "version $ancien vers 7" ($n -eq 7) "en $x s"
+$c = (Appel GET '/config').texte | ConvertFrom-Json; Verif 'touches gardees et page Outils ajoutee' ($c.pages[0].boutons[0].nom -eq 'Ma touche été' -and $c.pages[-1].nom -eq 'Outils') (($c.pages | ForEach-Object nom) -join ', ')
+Verif 'lancement avec Windows active' (Test-Path $lnk)
+$x = [IO.File]::ReadAllText("$depot\serveur.ps1"); [IO.File]::WriteAllText("$depot\serveur.ps1", $x.Replace("`$ErrorActionPreference = 'Stop'", "throw 'panne'"), (New-Object Text.UTF8Encoding $true)); & $py publier.py $depot 8
+for ($x = 0; $x -lt 30 -and -not (Test-Path "$m\maj-refusee"); $x++) { Start-Sleep 1 }; Start-Sleep 8
+Verif 'version cassee refusee, la 7 revient' ((Test-Path "$m\maj-refusee") -and (Numero) -eq 7) "version $(Numero)"
+Stop-Process -Id $web.Id -Force; '--- journal de la mise a jour'; Get-Content "$m\journal.txt" -Encoding UTF8
 Start-Sleep 2; '--- journal'; Get-Content (Join-Path $d 'journal.txt') -Encoding UTF8
 Arreter
 "== $script:rates essai(s) rate(s)"
