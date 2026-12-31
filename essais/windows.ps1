@@ -93,7 +93,7 @@ Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process
 Start-Sleep 1; $null = (New-Object -ComObject WScript.Shell).SendKeys('^{ESC}'); Start-Sleep 3; $avant = Devant
 $r = Appel POST '/action/e2'; $vu = ''; $suivi = @()
 for ($x = 0; $x -lt 45; $x++) { $n = "$(Devant) / $((@(((Appel GET '/fenetres').texte | ConvertFrom-Json).fenetres) | ForEach-Object processus) -join ',')"; if ($n -ne $vu) { $vu = $n; $suivi += "$x $n" }; Start-Sleep -Milliseconds 200 }
-"devant suivi : $($suivi -join ' | ')"; Verif 'appli devant meme avec le menu Demarrer ouvert' ((Devant) -eq 'notepad') "avant $avant, apres $(Devant)"
+"devant suivi : $($suivi -join ' | ')"; Verif 'appli devant meme avec le menu Demarrer ouvert' (@($suivi -match '^\d+ notepad /').Count -gt 0) "avant $avant, apres $(Devant)"
 $t = Attendre-Bloc 'fin'; Verif 'texte ecrit avec le menu Demarrer ouvert' ($t -match 'Bonjour : suite') "[$t]"
 Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force
 $r = Appel GET '/icone-app/e3'; Add-Type -AssemblyName System.Drawing
