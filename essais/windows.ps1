@@ -62,7 +62,7 @@ $calme = 0; $av = ''; for ($x = 0; $x -lt 40 -and $calme -lt 8; $x++) { Start-Sl
 $chrono = [Diagnostics.Stopwatch]::StartNew(); $r = Appel POST '/action/e2'; $vu = ''; $suivi = @()
 while ($chrono.Elapsed.TotalSeconds -lt 14) { $x = "$(Devant) / $((@(((Appel GET '/fenetres').texte | ConvertFrom-Json).fenetres) | ForEach-Object processus) -join ',')"; if ($x -ne $vu) { $vu = $x; $suivi += "$([int]$chrono.ElapsedMilliseconds) ms $x" }; Start-Sleep -Milliseconds 200 }
 "devant suivi : $($suivi -join ' | ')"; Verif 'l''appli ouverte passe devant' ((Devant) -eq 'notepad') (Devant)
-$t = Lire-Bloc; Verif 'suite : bloc-notes puis texte' ($t -match 'Bonjour : suite' -and $t -match 'fin') "[$t]"
+$t = Attendre-Bloc 'fin'; Verif 'suite : bloc-notes puis texte' ($t -match 'Bonjour : suite' -and $t -match 'fin') "[$t]"
 $r = Appel POST '/action/e1'; $t = Attendre-Bloc 'ligne 2'; Verif 'texte accentue' ($t.Contains('Été à 5 € 😀') -and $t.Contains('ligne 2')) "[$t]"
 $f = @(((Appel GET '/fenetres').texte | ConvertFrom-Json).fenetres); $np = @($f | Where-Object { $_.processus -eq 'notepad' })[0]
 Verif 'fenetres ouvertes' ($np -and $np.devant -and $np.nom) (($f | ForEach-Object { "$($_.nom) [$($_.processus)] titre=$($_.titre)" }) -join ' ; ')
@@ -75,7 +75,9 @@ $r = Appel POST '/copier' "Été 😀`nligne 2"; $t = Get-Clipboard -Raw; Verif 
 $c.pages[0] | Add-Member suit 'notepad' -Force; $r = Appel POST '/config' (ConvertTo-Json $c -Depth 8); Verif 'page liee a une appli' ($r.code -eq 200) $r.texte
 Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process
 Start-Sleep 1; $null = (New-Object -ComObject WScript.Shell).SendKeys('^{ESC}'); Start-Sleep 3; $avant = Devant
-$r = Appel POST '/action/e2'; Start-Sleep 9; Verif 'appli devant meme avec le menu Demarrer ouvert' ((Devant) -eq 'notepad') "avant $avant, apres $(Devant)"
+$r = Appel POST '/action/e2'; $vu = ''; $suivi = @()
+for ($x = 0; $x -lt 45; $x++) { $n = "$(Devant) / $((@(((Appel GET '/fenetres').texte | ConvertFrom-Json).fenetres) | ForEach-Object processus) -join ',')"; if ($n -ne $vu) { $vu = $n; $suivi += "$x $n" }; Start-Sleep -Milliseconds 200 }
+"devant suivi : $($suivi -join ' | ')"; Verif 'appli devant meme avec le menu Demarrer ouvert' ((Devant) -eq 'notepad') "avant $avant, apres $(Devant)"
 $t = Attendre-Bloc 'fin'; Verif 'texte ecrit avec le menu Demarrer ouvert' ($t -match 'Bonjour : suite') "[$t]"
 Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force
 $r = Appel GET '/icone-app/e3'; Add-Type -AssemblyName System.Drawing

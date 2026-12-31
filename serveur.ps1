@@ -330,16 +330,35 @@ namespace Sdk {
                 }
             } finally { ReleaseDC(IntPtr.Zero, dc); DeleteObject(h); }
         }
+        [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, IntPtr pid);
+        [DllImport("user32.dll")] static extern IntPtr GetKeyboardLayout(uint fil);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern short VkKeyScanEx(char c, IntPtr disposition);
+        [DllImport("user32.dll")] static extern uint MapVirtualKeyEx(uint code, uint genre, IntPtr disposition);
+        [DllImport("user32.dll")] static extern short GetKeyState(int vk);
+        static void Taper(params Entree[] e) { if (SendInput((uint)e.Length, e, Marshal.SizeOf(typeof(Entree))) != e.Length) throw new Exception("Windows a refuse la saisie."); }
+        static Entree Touche(int vk, char c, IntPtr d, bool haut) {
+            Entree e = new Entree(); e.type = 1;
+            if (vk == 0) { e.u.k.code = c; e.u.k.options = 4; } else { e.u.k.vk = (ushort)vk; e.u.k.code = (ushort)MapVirtualKeyEx((uint)vk, 0, d); }
+            if (haut) e.u.k.options |= 2;
+            return e;
+        }
+        // Le Bloc-notes de Windows 11 repete le dernier caractere quand les caracteres « Unicode » arrivent trop vite.
+        // On presse donc la vraie touche du clavier quand elle existe, et on laisse un temps apres les autres caracteres.
         public static void Ecrire(string texte) {
             texte = texte.Replace("\r\n", "\n");
+            IntPtr d = GetKeyboardLayout(GetWindowThreadProcessId(GetForegroundWindow(), IntPtr.Zero));
+            bool verrouMaj = (GetKeyState(0x14) & 1) != 0;
             foreach (char c in texte) {
-                Entree[] e = new Entree[2];
-                for (int i = 0; i < 2; i++) {
-                    e[i].type = 1;
-                    if (c == '\n') e[i].u.k.vk = 13; else if (c == '\t') e[i].u.k.vk = 9; else { e[i].u.k.code = c; e[i].u.k.options = 4; }
-                    if (i == 1) e[i].u.k.options |= 2;
+                int vk = 0; bool maj = false;
+                if (c == '\n') vk = 13; else if (c == '\t') vk = 9;
+                else if (!verrouMaj) {
+                    short s = VkKeyScanEx(c, d); int etat = (s >> 8) & 0xFF;
+                    if (s != -1 && etat <= 1 && (MapVirtualKeyEx((uint)(s & 0xFF), 2, d) & 0x80000000) == 0) { vk = s & 0xFF; maj = etat == 1; }
                 }
-                if (SendInput(2, e, Marshal.SizeOf(typeof(Entree))) != 2) throw new Exception("Windows a refuse la saisie.");
+                if (maj) Taper(Touche(16, c, d, false), Touche(vk, c, d, false), Touche(vk, c, d, true), Touche(16, c, d, true));
+                else Taper(Touche(vk, c, d, false), Touche(vk, c, d, true));
+                System.Threading.Thread.Sleep(vk == 0 ? 25 : 1);
             }
         }
     }
@@ -456,10 +475,10 @@ function Passer-Devant {
 }
 
 # Windows 11 laisse parfois la nouvelle fenetre derriere, par exemple quand le menu Demarrer est ouvert : on la guette et on la met devant
-$guet = @{ fin = [DateTime]::MinValue; prochain = [DateTime]::MinValue; avant = @{} }
+$guet = @{ devant = [long]0; fin = [DateTime]::MinValue; prochain = [DateTime]::MinValue; avant = @{} }
 function Attendre-Fenetre {
     if (-not $fenetresOk) { return }
-    $guet.avant = @{}; foreach ($f in [Sdk.Fenetres]::Lister()) { $guet.avant[$f.Id] = $true }
+    $guet.devant = [Sdk.Fenetres]::Devant(); $guet.avant = @{}; foreach ($f in [Sdk.Fenetres]::Lister()) { $guet.avant[$f.Id] = $true }
     $guet.prochain = [DateTime]::UtcNow.AddMilliseconds(400); $guet.fin = [DateTime]::UtcNow.AddSeconds(8)
 }
 function Guetter-Fenetre {
@@ -467,7 +486,11 @@ function Guetter-Fenetre {
     if ($t -gt $guet.fin -or $t -lt $guet.prochain) { return }
     $guet.prochain = $t.AddMilliseconds(300)
     $f = @([Sdk.Fenetres]::Lister() | Where-Object { -not $guet.avant.ContainsKey($_.Id) -and $_.Pid -ne $PID })[0]
-    if (-not $f) { return }
+    if (-not $f) {
+        # L'appli etait deja ouverte et vient de passer devant : plus rien a attendre
+        $h = [Sdk.Fenetres]::Devant(); if ($h -ne $guet.devant -and $guet.avant.ContainsKey($h)) { $guet.fin = [DateTime]::MinValue }
+        return
+    }
     if ([Sdk.Fenetres]::Processus([Sdk.Fenetres]::Devant()) -ne $f.Pid) { Passer-Devant; try { [Sdk.Fenetres]::Montrer($f.Id) } catch { return } }
     $guet.fin = [DateTime]::MinValue
 }
@@ -1276,14 +1299,17 @@ Noter "Demarrage, version $numero"
 $attente = New-Object Collections.ArrayList
 $tampon = New-Object byte[] 65536
 $taches = New-Object Collections.ArrayList
-$script:differe = $null
+$script:differe = $null; $retardSuite = $false
 try {
     while (-not $script:relancer -and -not $script:quitter) {
         if ($zone) { [Windows.Forms.Application]::DoEvents() }
         if (([DateTime]::UtcNow - $sonLu).TotalSeconds -gt 1) { $sonLu = [DateTime]::UtcNow; Lire-Son }
         if ($fenetresOk) { try { Guetter-Fenetre } catch { $guet.fin = [DateTime]::MinValue } }
         foreach ($e in @($afaire)) {
-            if ([DateTime]::UtcNow -lt $e.quand) { continue }
+            if ([DateTime]::UtcNow -lt $e.quand) { break }
+            # Une appli lente a s'ouvrir ne doit pas faire taper le texte dans la mauvaise fenetre
+            if ('texte', 'raccourci' -ccontains $e.b.type -and [DateTime]::UtcNow -lt $guet.fin) { $retardSuite = $true; break }
+            if ($retardSuite) { $retardSuite = $false; $d = [DateTime]::UtcNow.AddMilliseconds(500) - $e.quand; foreach ($x in $afaire) { $x.quand += $d }; break }
             $afaire.Remove($e)
             try { [void](Executer $e.b) } catch { Noter "Suite, etape $($e.b.type) : $($_.Exception.Message)" }
         }
