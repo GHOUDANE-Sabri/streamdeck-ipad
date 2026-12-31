@@ -53,6 +53,8 @@ Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 Add-Type -Namespace T -Name R -MemberDefinition '[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n); [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);'
 Add-Type -Namespace T -Name W -MemberDefinition '[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern int GetWindowThreadProcessId(IntPtr h, out int p); [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr a, IntPtr b, string c, string t); [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, System.Text.StringBuilder t);'
 function Devant { $p = 0; [void][T.W]::GetWindowThreadProcessId([T.W]::GetForegroundWindow(), [ref]$p); (Get-Process -Id $p).ProcessName }
+# Windows 11 ouvre de lui-meme un terminal WSL sur le PC d'essai
+function Calmer { $z = @(Get-Process WindowsTerminal, wsl -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -eq 'wsl' -or $_.MainWindowTitle -like '*wsl*' }); if ($z) { $z | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 1; if ($np) { $null = Appel POST "/fenetre?id=$($np.id)"; Start-Sleep 1 } } }
 function Lire-Bloc { foreach ($p in Get-Process notepad -ErrorAction SilentlyContinue) { $h = [T.W]::FindWindowEx($p.MainWindowHandle, [IntPtr]::Zero, 'Edit', $null); if ($h -ne [IntPtr]::Zero) { $b = New-Object Text.StringBuilder 4000; [void][T.W]::SendMessage($h, 13, [IntPtr]4000, $b); return $b.ToString() }
     # Le Bloc-notes du Store n'a pas de champ Edit : on passe par l'accessibilite
     try { $e = [Windows.Automation.AutomationElement]::FromHandle($p.MainWindowHandle).FindFirst('Descendants', (New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Document))); if ($e) { return $e.GetCurrentPattern([Windows.Automation.TextPattern]::Pattern).DocumentRange.GetText(4000) } } catch { "lecture : $_" } }; return '' }
@@ -68,16 +70,16 @@ $chrono = [Diagnostics.Stopwatch]::StartNew(); $r = Appel POST '/action/e2'; $vu
 while ($chrono.Elapsed.TotalSeconds -lt 14) { $x = "$(Devant) / $((@(((Appel GET '/fenetres').texte | ConvertFrom-Json).fenetres) | ForEach-Object processus) -join ',')"; if ($x -ne $vu) { $vu = $x; $suivi += "$([int]$chrono.ElapsedMilliseconds) ms $x" }; Start-Sleep -Milliseconds 200 }
 "devant suivi : $($suivi -join ' | ')"; Verif 'l''appli ouverte passe devant' ((Devant) -eq 'notepad') (Devant)
 $t = Attendre-Bloc 'fin'; Verif 'suite : bloc-notes puis texte' ($t -match 'Bonjour : suite' -and $t -match 'fin') "[$t]"
-$r = Appel POST '/action/e1'; $t = Attendre-Bloc 'ligne 2'; Verif 'texte accentue' ($t.Contains('Été à 5 € 😀') -and $t.Contains('ligne 2')) "[$t]"
+Calmer; $np = @(((Appel GET '/fenetres').texte | ConvertFrom-Json).fenetres | Where-Object processus -eq 'notepad')[0]; if ($np) { $null = Appel POST "/fenetre?id=$($np.id)"; Start-Sleep 1 }; $r = Appel POST '/action/e1'; $t = Attendre-Bloc 'ligne 2'; Verif 'texte accentue' ($t.Contains('Été à 5 € 😀') -and $t.Contains('ligne 2')) "[$t]"
 # Touches vues par un programme qui lit le code materiel, comme un jeu
 Add-Type -ReferencedAssemblies System.Windows.Forms, System.Drawing -TypeDefinition 'using System; using System.Windows.Forms; public class Jeu : Form { public string Vu = ""; protected override bool ProcessCmdKey(ref Message m, Keys k) { return false; } protected override void WndProc(ref Message m) { if (m.Msg == 0x100 || m.Msg == 0x104) { Vu += (int)m.WParam + "/" + ((m.LParam.ToInt64() >> 16) & 0x1FF) + "/" + Environment.TickCount + " "; } if (m.Msg == 0x101 || m.Msg == 0x105) { Vu += "-" + (int)m.WParam + "/" + Environment.TickCount + " "; } base.WndProc(ref m); } }'
-$jeu = New-Object Jeu; $jeu.Text = 'Faux jeu'; $jeu.TopMost = $true; $jeu.Show(); [void][T.R]::SetForegroundWindow($jeu.Handle); $jeu.Activate()
+$jeu = New-Object Jeu; $jeu.Text = 'Faux jeu'; $jeu.TopMost = $true; $jeu.Show(); [void][T.R]::ShowWindow($jeu.Handle, 5); [void][T.R]::ShowWindow($jeu.Handle, 5); [void][T.R]::SetForegroundWindow($jeu.Handle); $jeu.Activate()
 function Tourner($ms) { $z = [Diagnostics.Stopwatch]::StartNew(); while ($z.ElapsedMilliseconds -lt $ms) { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 5 } }
 $c2 = (Appel GET '/config').texte | ConvertFrom-Json; $c2.pages[0].boutons[6] = Touche 'g1' 'raccourci' 'z'; $c2.pages[0].boutons[7] = Touche 'g2' 'raccourci' 'up'; $c2.pages[0].boutons[8] = Touche 'g3' 'raccourci' 'f13'; $r = Appel POST '/config' (ConvertTo-Json $c2 -Depth 8)
 $w = New-Object Net.WebClient; $null = $w.UploadStringTaskAsync("$u/fenetre?id=$($jeu.Handle.ToInt64())&k=$k", ''); Tourner 1500; "faux jeu devant : $(Devant)"
 foreach ($g in 'g1', 'g2', 'g3') { $w = New-Object Net.WebClient; $null = $w.UploadStringTaskAsync("$u/action/${g}?k=$k", ''); Tourner 700 }
 Verif 'touches lues par un jeu' ($jeu.Vu -match '90/44/' -and $jeu.Vu -match '38/328/' -and $jeu.Vu -match '124/100/') $jeu.Vu
-$jeu.Close()
+$jeu.Close(); Calmer; if ($np) { $null = Appel POST "/fenetre?id=$($np.id)"; Start-Sleep 1 }
 $r = Appel POST '/action/jeu11'; Verif 'Steam absent annonce clairement' ($r.code -eq 500 -and $r.texte -match 'Steam est introuvable') $r.texte
 $f = @(((Appel GET '/fenetres').texte | ConvertFrom-Json).fenetres); $np = @($f | Where-Object { $_.processus -eq 'notepad' })[0]
 Verif 'fenetres ouvertes' ($np -and $np.devant -and $np.nom) (($f | ForEach-Object { "$($_.nom) [$($_.processus)] titre=$($_.titre)" }) -join ' ; ')
@@ -97,6 +99,7 @@ Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force
 $r = Appel GET '/icone-app/e3'; Add-Type -AssemblyName System.Drawing
 if ($r.code -eq 200) { $b = New-Object Drawing.Bitmap (New-Object IO.MemoryStream(, $r.octets)); $vu = 0; $vide = 0; for ($x = 0; $x -lt 96; $x += 4) { for ($y = 0; $y -lt 96; $y += 4) { if ($b.GetPixel($x, $y).A -eq 0) { $vide++ } else { $vu++ } } }; Verif 'icone d''appli' ($vu -gt 50 -and $vide -gt 20) "pleins $vu vides $vide"; "ICONE64 $([Convert]::ToBase64String($r.octets))" } else { Verif 'icone d''appli' $false "$($r.code) $($r.texte)" }
 
+if ($env:COURT -eq 'oui') { Arreter; "== $script:rates essai(s) rate(s), partie courte"; exit $script:rates }
 '== 3. Pare-feu'
 "avant : $($i.parefeu)"
 $r = Appel POST '/parefeu'; "demande : $($r.texte)"; for ($x = 0; $x -lt 60; $x++) { Start-Sleep 1; if (((Appel GET '/infos').texte | ConvertFrom-Json).parefeu -eq 'ouvert') { break } }; "apres $x s"

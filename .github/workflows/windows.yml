@@ -19,6 +19,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Essais avec Windows PowerShell 5.1
         shell: powershell
+        env:
+          COURT: ${{ contains(github.event.head_commit.message, '[court]') && 'oui' || 'non' }}
         run: |
           $p = Start-Process powershell.exe -ArgumentList '-NoProfile -ExecutionPolicy Bypass -File essais\windows.ps1' -PassThru -RedirectStandardOutput sortie.txt -RedirectStandardError erreurs.txt -WindowStyle Hidden
           $null = $p.Handle
