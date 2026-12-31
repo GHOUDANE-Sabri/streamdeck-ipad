@@ -749,7 +749,132 @@
      "valeur": "annuler-arret"
     }
    ]
+  },
+  {
+   "nom": "Jeux",
+   "boutons": [
+    {
+     "id": "jeu1",
+     "nom": "Garder le clip",
+     "icone": "history",
+     "couleur": "#f07a6a",
+     "type": "raccourci",
+     "valeur": "win+alt+g"
+    },
+    {
+     "id": "jeu2",
+     "nom": "Filmer",
+     "icone": "video",
+     "couleur": "#f07a6a",
+     "type": "raccourci",
+     "valeur": "win+alt+r"
+    },
+    {
+     "id": "jeu3",
+     "nom": "Capture du jeu",
+     "icone": "camera",
+     "couleur": "#f07a6a",
+     "type": "raccourci",
+     "valeur": "win+alt+printscreen"
+    },
+    {
+     "id": "jeu4",
+     "nom": "Barre de jeu",
+     "icone": "gamepad-2",
+     "couleur": "#5ec4b3",
+     "type": "raccourci",
+     "valeur": "win+g"
+    },
+    {
+     "id": "jeu5",
+     "nom": "Mode jeu",
+     "icone": "rocket",
+     "couleur": "#b493f5",
+     "type": "suite",
+     "valeur": "commande:discord\npause:2000\ncommande:steam"
+    },
+    {
+     "id": "jeu6",
+     "nom": "Micro",
+     "icone": "mic",
+     "couleur": "#f0a860",
+     "type": "commande",
+     "valeur": "micro"
+    },
+    {
+     "id": "jeu7",
+     "nom": "Discord muet",
+     "icone": "mic-off",
+     "couleur": "#6fa8ff",
+     "type": "raccourci",
+     "valeur": "f13"
+    },
+    {
+     "id": "jeu8",
+     "nom": "Discord sourd",
+     "icone": "headphones",
+     "couleur": "#6fa8ff",
+     "type": "raccourci",
+     "valeur": "f14"
+    },
+    {
+     "id": "jeu9",
+     "nom": "Plein écran",
+     "icone": "maximize",
+     "couleur": "#5ec4b3",
+     "type": "raccourci",
+     "valeur": "alt+enter"
+    },
+    {
+     "id": "jeu10",
+     "nom": "Changer de fenêtre",
+     "icone": "layers",
+     "couleur": "#5ec4b3",
+     "type": "raccourci",
+     "valeur": "alt+tab"
+    },
+    {
+     "id": "jeu11",
+     "nom": "Steam",
+     "icone": "app",
+     "couleur": "#8fa3bd",
+     "type": "commande",
+     "valeur": "steam"
+    },
+    {
+     "id": "jeu12",
+     "nom": "Discord",
+     "icone": "app",
+     "couleur": "#8fa3bd",
+     "type": "commande",
+     "valeur": "discord"
+    },
+    {
+     "id": "jeu13",
+     "nom": "Epic Games",
+     "icone": "app",
+     "couleur": "#8fa3bd",
+     "type": "commande",
+     "valeur": "epic"
+    },
+    {
+     "id": "jeu14",
+     "nom": "Xbox",
+     "icone": "app",
+     "couleur": "#8fa3bd",
+     "type": "commande",
+     "valeur": "xbox"
+    },
+    {
+     "id": "jeu15",
+     "nom": "Quitter le jeu",
+     "icone": "power",
+     "couleur": "#f07a6a",
+     "type": "raccourci",
+     "valeur": "alt+f4"
+    }
+   ]
   }
  ],
- "maj": 4
+ "maj": 5
 }

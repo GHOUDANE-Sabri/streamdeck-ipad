@@ -50,6 +50,7 @@ $c.pages[0].boutons[1] = Touche 'e2' 'suite' "commande:bloc-notes`npause:4000`nt
 if ($bloc) { $c.pages[0].boutons[2] = Touche 'e3' 'app' $bloc.id }
 $r = Appel POST '/config' (ConvertTo-Json $c -Depth 8); Verif 'enregistrer' ($r.code -eq 200) $r.texte
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+Add-Type -Namespace T -Name R -MemberDefinition '[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n); [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);'
 Add-Type -Namespace T -Name W -MemberDefinition '[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern int GetWindowThreadProcessId(IntPtr h, out int p); [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr a, IntPtr b, string c, string t); [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, System.Text.StringBuilder t);'
 function Devant { $p = 0; [void][T.W]::GetWindowThreadProcessId([T.W]::GetForegroundWindow(), [ref]$p); (Get-Process -Id $p).ProcessName }
 function Lire-Bloc { foreach ($p in Get-Process notepad -ErrorAction SilentlyContinue) { $h = [T.W]::FindWindowEx($p.MainWindowHandle, [IntPtr]::Zero, 'Edit', $null); if ($h -ne [IntPtr]::Zero) { $b = New-Object Text.StringBuilder 4000; [void][T.W]::SendMessage($h, 13, [IntPtr]4000, $b); return $b.ToString() }
@@ -68,10 +69,19 @@ while ($chrono.Elapsed.TotalSeconds -lt 14) { $x = "$(Devant) / $((@(((Appel GET
 "devant suivi : $($suivi -join ' | ')"; Verif 'l''appli ouverte passe devant' ((Devant) -eq 'notepad') (Devant)
 $t = Attendre-Bloc 'fin'; Verif 'suite : bloc-notes puis texte' ($t -match 'Bonjour : suite' -and $t -match 'fin') "[$t]"
 $r = Appel POST '/action/e1'; $t = Attendre-Bloc 'ligne 2'; Verif 'texte accentue' ($t.Contains('Été à 5 € 😀') -and $t.Contains('ligne 2')) "[$t]"
+# Touches vues par un programme qui lit le code materiel, comme un jeu
+Add-Type -ReferencedAssemblies System.Windows.Forms, System.Drawing -TypeDefinition 'using System; using System.Windows.Forms; public class Jeu : Form { public string Vu = ""; protected override bool ProcessCmdKey(ref Message m, Keys k) { return false; } protected override void WndProc(ref Message m) { if (m.Msg == 0x100 || m.Msg == 0x104) { Vu += (int)m.WParam + "/" + ((m.LParam.ToInt64() >> 16) & 0x1FF) + "/" + Environment.TickCount + " "; } if (m.Msg == 0x101 || m.Msg == 0x105) { Vu += "-" + (int)m.WParam + "/" + Environment.TickCount + " "; } base.WndProc(ref m); } }'
+$jeu = New-Object Jeu; $jeu.Text = 'Faux jeu'; $jeu.TopMost = $true; $jeu.Show(); [void][T.R]::SetForegroundWindow($jeu.Handle); $jeu.Activate()
+function Tourner($ms) { $z = [Diagnostics.Stopwatch]::StartNew(); while ($z.ElapsedMilliseconds -lt $ms) { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 5 } }
+$c2 = (Appel GET '/config').texte | ConvertFrom-Json; $c2.pages[0].boutons[6] = Touche 'g1' 'raccourci' 'z'; $c2.pages[0].boutons[7] = Touche 'g2' 'raccourci' 'up'; $c2.pages[0].boutons[8] = Touche 'g3' 'raccourci' 'f13'; $r = Appel POST '/config' (ConvertTo-Json $c2 -Depth 8)
+Tourner 500; "faux jeu devant : $(Devant)"
+foreach ($g in 'g1', 'g2', 'g3') { $w = New-Object Net.WebClient; $null = $w.UploadStringTaskAsync("$u/action/${g}?k=$k", ''); Tourner 700 }
+Verif 'touches lues par un jeu' ($jeu.Vu -match '90/44/' -and $jeu.Vu -match '38/328/' -and $jeu.Vu -match '124/100/') $jeu.Vu
+$jeu.Close()
+$r = Appel POST '/action/jeu11'; Verif 'Steam absent annonce clairement' ($r.code -eq 500 -and $r.texte -match 'Steam est introuvable') $r.texte
 $f = @(((Appel GET '/fenetres').texte | ConvertFrom-Json).fenetres); $np = @($f | Where-Object { $_.processus -eq 'notepad' })[0]
 Verif 'fenetres ouvertes' ($np -and $np.devant -and $np.nom) (($f | ForEach-Object { "$($_.nom) [$($_.processus)] titre=$($_.titre)" }) -join ' ; ')
 Verif 'appli devant' (((Appel GET '/etat').texte | ConvertFrom-Json).devant -eq 'notepad') ((Appel GET '/etat').texte | ConvertFrom-Json).devant
-Add-Type -Namespace T -Name R -MemberDefinition '[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n); [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);'
 $h = [IntPtr][long]$np.id; [void][T.R]::ShowWindow($h, 6); $aut = @($f | Where-Object { $_.processus -ne 'notepad' })[0]; $r = Appel POST "/fenetre?id=$($aut.id)"; Start-Sleep 1; Verif 'autre fenetre mise devant, bloc-notes reduit' ([T.R]::IsIconic($h) -and (Devant) -ne 'notepad') "$($r.code) $(Devant)"
 $r = Appel POST "/fenetre?id=$($np.id)"; Start-Sleep 1; Verif 'fenetre reduite remise devant' ((Devant) -eq 'notepad' -and -not [T.R]::IsIconic($h)) "$($r.code) $(Devant)"
 $r = Appel POST '/fenetre?id=1'; Verif 'fenetre fermee refusee' ($r.code -eq 500) $r.code
@@ -163,7 +173,7 @@ Start-Process cmd.exe -ArgumentList '/c Lancer.cmd' -WorkingDirectory $m -Window
 function Numero { try { ((Appel GET '/etat').texte | ConvertFrom-Json).numero } catch { 0 } }
 $n = 0; for ($x = 0; $x -lt 40 -and $n -ne 98; $x++) { Start-Sleep 1; if (Test-Path "$m\cle.txt") { $k = [IO.File]::ReadAllText("$m\cle.txt").Trim(); $n = Numero } }
 Verif "version $ancien vers la nouvelle" ($n -eq 98) "en $x s"
-$c = (Appel GET '/config').texte | ConvertFrom-Json; Verif 'touches gardees et page Outils ajoutee' ($c.pages[0].boutons[0].nom -eq 'Ma touche été' -and $c.pages[-1].nom -eq 'Outils') (($c.pages | ForEach-Object nom) -join ', ')
+$c = (Appel GET '/config').texte | ConvertFrom-Json; Verif 'touches gardees et pages ajoutees' ($c.pages[0].boutons[0].nom -eq 'Ma touche été' -and $c.pages[-1].nom -eq 'Jeux' -and @($c.pages | Where-Object nom -eq 'Outils').Count -eq 1) (($c.pages | ForEach-Object nom) -join ', ')
 Verif 'lancement avec Windows active' (Test-Path $lnk)
 $x = [IO.File]::ReadAllText("$depot\serveur.ps1"); [IO.File]::WriteAllText("$depot\serveur.ps1", $x.Replace("`$ErrorActionPreference = 'Stop'", "throw 'panne'"), (New-Object Text.UTF8Encoding $true)); & $py publier.py $depot 99
 for ($x = 0; $x -lt 30 -and -not (Test-Path "$m\maj-refusee"); $x++) { Start-Sleep 1 }; Start-Sleep 8

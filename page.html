@@ -172,7 +172,7 @@ section { margin-bottom: 26px; }
   var cle = (/[?&]k=([a-z0-9]+)/.exec(location.search) || [])[1] || '';
   var config = null, version = null, page = 0, choisi = -1, app = null, majPrete = 0, numero = 0, modeles = [], etatPc = {}, vuePc = false, historique = [], fenetres = [], infos = { apps: [], adresses: [], sorties: [] };
   var COULEURS = ['#8fa3bd', '#5ec4b3', '#6fa8ff', '#b493f5', '#f08fb8', '#f07a6a', '#f0a860', '#a5cf6b'];
-  var COMMANDES = [['deezer', 'Ouvrir Deezer', 'music'], ['vscode', 'Ouvrir VS Code', 'code-xml'], ['lecture', 'Lecture / pause', 'play'],
+  var COMMANDES = [['deezer', 'Ouvrir Deezer', 'music'], ['steam', 'Ouvrir Steam', 'app'], ['discord', 'Ouvrir Discord', 'app'], ['epic', 'Ouvrir Epic Games', 'app'], ['xbox', 'Ouvrir Xbox', 'app'], ['vscode', 'Ouvrir VS Code', 'code-xml'], ['lecture', 'Lecture / pause', 'play'],
     ['precedent', 'Titre précédent', 'skip-back'], ['suivant', 'Titre suivant', 'skip-forward'], ['muet', 'Couper le son', 'volume-x'],
     ['son-moins', 'Baisser le son', 'volume-1'], ['son-plus', 'Monter le son', 'volume-2'], ['audio-suivant', 'Sortie audio suivante', 'headphones'], ['explorateur', 'Mes fichiers', 'folder'],
     ['bureau', 'Afficher le bureau', 'monitor'], ['capture', 'Capture d’écran', 'camera'], ['taches', 'Gestionnaire des tâches', 'activity'],
@@ -180,8 +180,8 @@ section { margin-bottom: 26px; }
     ['bloc-notes', 'Ouvrir le bloc-notes', 'file-text'], ['ecran-noir', 'Éteindre l’écran', 'eye-off'], ['veille', 'Mettre en veille', 'moon'],
     ['redemarrer', 'Redémarrer le PC', 'refresh-cw'], ['eteindre', 'Éteindre le PC', 'power'], ['annuler-arret', 'Annuler l’arrêt', 'undo-2']];
   var PRUDENCE = ['veille', 'redemarrer', 'eteindre'];
-  var TOUCHES = 'A B C D E F G H I J K L M N O P Q R S T U V W X Y Z 0 1 2 3 4 5 6 7 8 9 F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 F13 F14 F15 F16 F17 F18 F19 F20 F21 F22 F23 F24 Entrée Échap Espace Tab Retour Suppr Haut Bas Gauche Droite Début Fin PagePréc PageSuiv Pavé+ Pavé− Point'.split(' ');
-  var CODES = { 'Entrée': 'enter', 'Échap': 'esc', 'Espace': 'space', 'Tab': 'tab', 'Retour': 'backspace', 'Suppr': 'delete', 'Haut': 'up', 'Bas': 'down', 'Gauche': 'left', 'Droite': 'right', 'Début': 'home', 'Fin': 'end', 'PagePréc': 'pageup', 'PageSuiv': 'pagedown', 'Pavé+': 'numplus', 'Pavé−': 'numminus', 'Point': 'period' };
+  var TOUCHES = 'A B C D E F G H I J K L M N O P Q R S T U V W X Y Z 0 1 2 3 4 5 6 7 8 9 F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 F13 F14 F15 F16 F17 F18 F19 F20 F21 F22 F23 F24 Entrée Échap Espace Tab Retour Suppr Haut Bas Gauche Droite Début Fin PagePréc PageSuiv ImprÉcran Pavé+ Pavé− Point'.split(' ');
+  var CODES = { 'Entrée': 'enter', 'Échap': 'esc', 'Espace': 'space', 'Tab': 'tab', 'Retour': 'backspace', 'Suppr': 'delete', 'Haut': 'up', 'Bas': 'down', 'Gauche': 'left', 'Droite': 'right', 'Début': 'home', 'Fin': 'end', 'PagePréc': 'pageup', 'PageSuiv': 'pagedown', 'ImprÉcran': 'printscreen', 'Pavé+': 'numplus', 'Pavé−': 'numminus', 'Point': 'period' };
 
   function $(id) { return document.getElementById(id); }
   function el(nom, props, enfants) {
@@ -402,7 +402,7 @@ section { margin-bottom: 26px; }
       t.onclick = function () { if (minuteurs[b.id]) { delete minuteurs[b.id]; } else { minuteurs[b.id] = { nom: b.nom, fin: Date.now() + Number(b.valeur) * 60000 }; } garder(); battre(); };
       return;
     }
-    if (b.type === 'commande' && PRUDENCE.indexOf(b.valeur) >= 0) {
+    if ((b.type === 'commande' && PRUDENCE.indexOf(b.valeur) >= 0) || (b.type === 'raccourci' && b.valeur === 'alt+f4')) {
       t.onclick = function () {
         var s = t.querySelector('span'); clearTimeout(t.arme);
         function calmer() { t.classList.remove('arme'); s.textContent = b.nom; }
@@ -674,7 +674,7 @@ section { margin-bottom: 26px; }
     p.append(el('div', { className: 'aide', textContent: 'Couleur' }));
     p.append(palette(COULEURS, b.couleur, function (c, x) { x.style.background = c; x.setAttribute('aria-label', 'Couleur ' + c); }, function (c) { b.couleur = c; }));
     p.append(el('div', { className: 'aide', textContent: 'Icône' }));
-    var vraie = b.type === 'app' || (b.type === 'commande' && /^(deezer|vscode)$/.test(b.valeur));
+    var vraie = b.type === 'app' || (b.type === 'commande' && /^(deezer|vscode|steam|discord|epic|xbox)$/.test(b.valeur));
     p.append(palette((vraie ? ['app'] : []).concat(Object.keys(ICONES)), b.icone, function (n, x) { x.append(n === 'app' ? dessin({ icone: 'app', id: b.id }, b.type === 'app' ? b.valeur : '') : icone(n)); x.setAttribute('aria-label', n); }, function (n) { b.icone = n; }));
     var em = el('input', { value: /^emoji:/.test(b.icone) ? b.icone.slice(6) : '', placeholder: '🎮', oninput: function () {
       var x = em.value.trim(); if (!x) { return; }
@@ -743,6 +743,7 @@ section { margin-bottom: 26px; }
       } });
       var lb = el('label', {}, [c, ' ' + x[1]]); c.style.cssText = 'display:inline;width:auto;height:auto;margin:0'; m.append(lb);
     });
+    if (/^f(1[3-9]|2[0-4])$/.test(b.valeur)) { p.append(el('p', { className: 'aide', textContent: 'Aucun jeu n’utilise les touches F13 à F24. Pour Discord : Paramètres, Raccourcis clavier, Ajouter, choisis « Activer/désactiver le micro », clique sur Enregistrer le raccourci, puis appuie sur cette touche sur l’iPad.' })); }
     p.append(m, champ('Touche', liste(TOUCHES.map(function (t) { return [CODES[t] || t.toLowerCase(), t]; }), touche, function (v) { touche = v; ecrire(); })));
   }
   // Trouve le numéro d'un titre, d'un album ou d'une playlist dans un lien Deezer, même court
@@ -914,6 +915,7 @@ section { margin-bottom: 26px; }
   horloge(); setInterval(horloge, 1000);
   if (edition) {
     appel('GET', '/modeles.json').then(function (x) {
+      [['Garder le clip', 'history', 'alt+f10'], ['Filmer', 'video', 'alt+f9'], ['Capture', 'camera', 'alt+f1'], ['Menu NVIDIA', 'gamepad-2', 'alt+z']].forEach(function (m) { modeles.push({ page: 'NVIDIA', nom: m[0], icone: m[1], couleur: '#a5d06a', valeur: m[2] }); });
       JSON.parse(x).pages.forEach(function (pg) { pg.boutons.forEach(function (m) { if (m && m.type === 'raccourci') { modeles.push({ page: pg.nom, nom: m.nom, icone: m.icone, couleur: m.couleur, valeur: m.valeur }); } }); });
     }).catch(dire);
     var s = el('script', { src: '/qr.js', onload: function () { lireInfos(); lireOuvertes(); } }); document.head.append(s); }

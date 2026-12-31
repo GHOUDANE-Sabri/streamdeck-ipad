@@ -21,6 +21,7 @@ function Noter([string]$texte) {
 try { Get-ChildItem -LiteralPath $ici -File | Unblock-File -ErrorAction SilentlyContinue } catch { }
 
 Add-Type -Namespace Sdk -Name Win -MemberDefinition @'
+[DllImport("user32.dll")] public static extern uint MapVirtualKey(uint code, uint genre);
 [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
 [DllImport("user32.dll")] public static extern bool LockWorkStation();
 [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
@@ -386,11 +387,11 @@ function Choisir-Sortie([string]$id) {
 
 # ---------- Clavier ----------
 $vk = @{ ctrl = 0x11; alt = 0x12; shift = 0x10; win = 0x5B; enter = 0x0D; esc = 0x1B; space = 0x20; tab = 0x09; backspace = 0x08
-    delete = 0x2E; up = 0x26; down = 0x28; left = 0x25; right = 0x27; home = 0x24; end = 0x23; pageup = 0x21; pagedown = 0x22; numplus = 0x6B; numminus = 0x6D; period = 0xBE }
+    delete = 0x2E; up = 0x26; down = 0x28; left = 0x25; right = 0x27; home = 0x24; end = 0x23; pageup = 0x21; pagedown = 0x22; numplus = 0x6B; numminus = 0x6D; period = 0xBE; printscreen = 0x2C }
 foreach ($n in 65..90) { $vk[([string][char]$n).ToLowerInvariant()] = $n }
 foreach ($n in 0..9) { $vk["$n"] = 0x30 + $n }
 foreach ($n in 1..24) { $vk["f$n"] = 0x6F + $n }
-$etendues = 0x5B, 0x2E, 0x26, 0x28, 0x25, 0x27, 0x24, 0x23, 0x21, 0x22, 0xAD, 0xAE, 0xAF, 0xB0, 0xB1, 0xB3
+$etendues = 0x2C, 0x5B, 0x2E, 0x26, 0x28, 0x25, 0x27, 0x24, 0x23, 0x21, 0x22, 0xAD, 0xAE, 0xAF, 0xB0, 0xB1, 0xB3
 
 function Test-Raccourci([string]$s) {
     $p = $s.Split('+')
@@ -398,19 +399,21 @@ function Test-Raccourci([string]$s) {
     $f = $p[$p.Length - 1]
     return ($vk.ContainsKey($f) -and ('ctrl', 'alt', 'shift', 'win' -cnotcontains $f))
 }
+# Les jeux lisent le code materiel de la touche et non son nom ; les touches multimedia n'en ont pas besoin
+function Code-Materiel([int]$c) { if ($c -ge 0xA6) { return [byte]0 }; if ($c -eq 0x2C) { return [byte]0x37 }; return [byte]([Sdk.Win]::MapVirtualKey($c, 0) -band 0xFF) }
 function Presser([int[]]$codes) {
     $faits = @()
     try {
         foreach ($c in $codes) {
             $e = 0; if ($etendues -contains $c) { $e = 1 }
-            [Sdk.Win]::keybd_event([byte]$c, 0, $e, [UIntPtr]::Zero); $faits = @($c) + $faits
+            [Sdk.Win]::keybd_event([byte]$c, (Code-Materiel $c), $e, [UIntPtr]::Zero); $faits = @($c) + $faits
         }
-        # Relache trop vite, une appli lente voit la lettre sans le Ctrl
-        if ($codes.Count -gt 1) { Start-Sleep -Milliseconds 40 }
+        # Relache trop vite, une appli lente voit la lettre sans le Ctrl et un jeu ne voit rien
+        if ($codes.Count -gt 1 -or $codes[0] -lt 0xA6) { Start-Sleep -Milliseconds 50 }
     } finally {
         foreach ($c in $faits) {
             $e = 2; if ($etendues -contains $c) { $e = 3 }
-            [Sdk.Win]::keybd_event([byte]$c, 0, $e, [UIntPtr]::Zero)
+            [Sdk.Win]::keybd_event([byte]$c, (Code-Materiel $c), $e, [UIntPtr]::Zero)
         }
     }
 }
@@ -419,6 +422,12 @@ function Raccourci([string]$s) { Presser @($s.Split('+') | ForEach-Object { $vk[
 # ---------- Actions ----------
 function Ouvrir-App([string]$id) { Start-Process 'explorer.exe' -ArgumentList "`"shell:AppsFolder\$id`"" }
 function Trouver-App([string]$motif) { @($etat.apps | Where-Object { $_.nom -like $motif })[0] }
+$applisJeu = @{ steam = 'Steam'; discord = 'Discord'; epic = 'Epic Games Launcher'; xbox = 'Xbox' }
+function Ouvrir-Jeu([string]$n) {
+    $a = Trouver-App $applisJeu[$n]
+    if (-not $a) { throw "$($applisJeu[$n]) est introuvable sur ce PC." }
+    Ouvrir-App $a.id
+}
 $commandes = @{
     'deezer'      = {
         $a = Trouver-App 'Deezer*'
@@ -426,6 +435,10 @@ $commandes = @{
         elseif (Test-Path 'Registry::HKEY_CLASSES_ROOT\deezer') { Start-Process 'deezer://' }
         else { Start-Process 'https://www.deezer.com/' }
     }
+    'steam'       = { Ouvrir-Jeu 'steam' }
+    'discord'     = { Ouvrir-Jeu 'discord' }
+    'epic'        = { Ouvrir-Jeu 'epic' }
+    'xbox'        = { Ouvrir-Jeu 'xbox' }
     'vscode'      = {
         $a = Trouver-App 'Visual Studio Code*'
         if (-not $a) { throw 'VS Code est introuvable sur ce PC.' }
@@ -509,7 +522,7 @@ function Lancer-Suite([string]$texte) {
     }
 }
 function Executer($b) {
-    if ('app', 'site', 'deezer' -ccontains $b.type -or ($b.type -ceq 'commande' -and 'deezer', 'vscode', 'explorateur', 'calculatrice', 'bloc-notes' -ccontains $b.valeur)) { Passer-Devant; Attendre-Fenetre }
+    if ('app', 'site', 'deezer' -ccontains $b.type -or ($b.type -ceq 'commande' -and 'deezer', 'vscode', 'explorateur', 'calculatrice', 'bloc-notes', 'steam', 'discord', 'epic', 'xbox' -ccontains $b.valeur)) { Passer-Devant; Attendre-Fenetre }
     switch -CaseSensitive ($b.type) {
         'commande'  { & $commandes[$b.valeur] }
         'app'       { Ouvrir-App $b.valeur }
@@ -704,21 +717,22 @@ if ([int]$script:config.maj -lt 3) {
     } catch { Write-Host "Les nouveaux raccourcis n'ont pas pu etre ajoutes : $($_.Exception.Message)"; Adopter $avant }
 }
 
-# Version 4 des touches : ajoute la page Outils
-if ([int]$script:config.maj -lt 4) {
+# Versions 4 et 5 des touches : ajoutent les pages Outils et Jeux
+foreach ($ajout in @(@{ maj = 4; nom = 'Outils' }, @{ maj = 5; nom = 'Jeux' })) {
+    if ([int]$script:config.maj -ge $ajout.maj) { continue }
     $avant = $script:configTexte
     try {
         $c = $avant | ConvertFrom-Json
-        $n = @(([IO.File]::ReadAllText((Join-Path $ici 'touches-depart.json'), $utf8) | ConvertFrom-Json).pages | Where-Object { $_.nom -eq 'Outils' })[0]
+        $n = @(([IO.File]::ReadAllText((Join-Path $ici 'touches-depart.json'), $utf8) | ConvertFrom-Json).pages | Where-Object { $_.nom -eq $ajout.nom })[0]
         $pages = @($c.pages)
-        if ($n -and $pages.Count -lt 8 -and -not ($pages | Where-Object { $_.nom -eq 'Outils' })) { $pages += $n }
+        if ($n -and $pages.Count -lt 8 -and -not ($pages | Where-Object { $_.nom -eq $ajout.nom })) { $pages += $n }
         $c.pages = $pages
-        $c | Add-Member -NotePropertyName maj -NotePropertyValue 4 -Force
+        $c | Add-Member -NotePropertyName maj -NotePropertyValue $ajout.maj -Force
         $t = ConvertTo-Json -InputObject $c -Depth 8
         Adopter $t
         Copy-Item $fichier (Join-Path $ici 'touches-avant-maj.json') -Force
         Garder-Touches $t
-    } catch { Noter "La page Outils n'a pas pu etre ajoutee : $($_.Exception.Message)"; Adopter $avant }
+    } catch { Noter "La page $($ajout.nom) n'a pas pu etre ajoutee : $($_.Exception.Message)"; Adopter $avant }
 }
 
 # ---------- Cle secrete, creee au premier lancement ----------
@@ -1215,6 +1229,7 @@ function Traiter($client, [string]$premiere, [string]$corps) {
             $b = @($script:config.pages | ForEach-Object { $_.boutons } | Where-Object { $_ -and $_.id -ceq $id })[0]; $appli = ''
             if ($b -and $b.type -ceq 'app') { $appli = $b.valeur }
             elseif ($b -and $b.valeur -ceq 'deezer') { $appli = (Trouver-App 'Deezer*').id }
+            elseif ($b -and $b.type -ceq 'commande' -and $applisJeu.ContainsKey($b.valeur)) { $appli = (Trouver-App $applisJeu[$b.valeur]).id }
             elseif ($b -and $b.valeur -ceq 'vscode') { $appli = (Trouver-App 'Visual Studio Code*').id }
         }
         if ($appli -and -not $icones.ContainsKey($appli)) { try { $icones[$appli] = [Sdk.Outils]::Icone($appli, 96) } catch { $icones[$appli] = $null } }
