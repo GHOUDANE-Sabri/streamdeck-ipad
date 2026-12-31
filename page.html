@@ -168,7 +168,7 @@ section { margin-bottom: 26px; }
   var edition = location.pathname === '/editer';
   document.body.className = edition ? 'edition' : 'ipad';
   var cle = (/[?&]k=([a-z0-9]+)/.exec(location.search) || [])[1] || '';
-  var config = null, version = null, page = 0, choisi = -1, app = null, majPrete = 0, numero = 0, modeles = [], etatPc = {}, vuePc = false, historique = [], infos = { apps: [], adresses: [], sorties: [] };
+  var config = null, version = null, page = 0, choisi = -1, app = null, majPrete = 0, numero = 0, modeles = [], etatPc = {}, vuePc = false, historique = [], fenetres = [], infos = { apps: [], adresses: [], sorties: [] };
   var COULEURS = ['#8fa3bd', '#5ec4b3', '#6fa8ff', '#b493f5', '#f08fb8', '#f07a6a', '#f0a860', '#a5cf6b'];
   var COMMANDES = [['deezer', 'Ouvrir Deezer', 'music'], ['vscode', 'Ouvrir VS Code', 'code-xml'], ['lecture', 'Lecture / pause', 'play'],
     ['precedent', 'Titre précédent', 'skip-back'], ['suivant', 'Titre suivant', 'skip-forward'], ['muet', 'Couper le son', 'volume-x'],
@@ -305,7 +305,27 @@ section { margin-bottom: 26px; }
   function noterMesures() { Object.keys(courbes).forEach(function (n) { courbes[n].push(typeof etatPc[n] === 'number' ? etatPc[n] : null); if (courbes[n].length > 120) { courbes[n].shift(); } }); }
   function voirPc(oui) {
     vuePc = oui; $('pc').hidden = !oui; $('grille').hidden = oui || musique;
-    if (oui) { if (!$('pc').firstChild) { batirPc(); } majPc(); lireSon(); }
+    if (oui) { if (!$('pc').firstChild) { batirPc(); } majPc(); lireSon(); lireFenetres(); }
+  }
+  function lireFenetres() {
+    if (!vuePc) { return; }
+    appel('GET', '/fenetres').then(function (x) {
+      if (x === lireFenetres.x) { return; } lireFenetres.x = x;
+      var l = JSON.parse(x).fenetres || [], z = $('fenetres'); if (!Array.isArray(l)) { l = [l]; }
+      l.sort(function (a, b) { return a.nom.localeCompare(b.nom) || a.titre.localeCompare(b.titre) || (a.id < b.id ? -1 : 1); });
+      z.textContent = ''; z.hidden = !l.length; z.append(el('h3', { textContent: 'Fenêtres ouvertes' }));
+      l.forEach(function (f) {
+        z.append(el('button', { className: 'sortie' + (f.devant ? ' active' : ''), textContent: f.nom + (f.titre && f.titre !== f.nom ? ' : ' + f.titre : ''), onclick: function () { appel('POST', '/fenetre?id=' + f.id).then(function () { setTimeout(lireFenetres, 250); }).catch(dire); } }));
+      });
+    }).catch(function () {});
+  }
+  function blocCopie() {
+    var t = el('textarea', { placeholder: 'Écris ou colle un texte ici', maxLength: 20000 });
+    t.setAttribute('aria-label', 'Texte à envoyer au PC');
+    return el('div', { className: 'bloc' }, [el('h3', { textContent: 'Envoyer un texte au PC' }), t, el('button', { className: 'sortie', textContent: 'Copier sur le PC', onclick: function () {
+      if (!t.value) { message('Écris d’abord un texte.', true); return; }
+      appel('POST', '/copier', t.value).then(function () { t.value = ''; t.blur(); message('Copié. Fais Ctrl+V sur le PC.'); }).catch(dire);
+    } })]);
   }
   function batirPc() {
     var m = el('div', { className: 'bloc' }, [el('h3', { textContent: 'Activité, sur deux minutes' })]);
@@ -313,7 +333,7 @@ section { margin-bottom: 26px; }
       var g = document.createElement('div'); g.innerHTML = '<svg viewBox="0 0 119 100" preserveAspectRatio="none"><path fill="' + c[2] + '" fill-opacity=".18"/><path fill="none" stroke="' + c[2] + '" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>';
       m.append(el('div', { className: 'mesure', id: 'm-' + c[0] }, [el('span', { textContent: c[1] }), g.firstChild, el('b')]));
     });
-    $('pc').append(m, el('div', { className: 'bloc', id: 'son' }, [el('h3', { textContent: 'Son' })]), el('div', { className: 'bloc' }, [el('div', { className: 'infos', id: 'infos' })]), el('div', { className: 'bloc', id: 'sorties' }, [el('h3', { textContent: 'Sortie audio' })]));
+    $('pc').append(m, el('div', { className: 'bloc', id: 'son' }, [el('h3', { textContent: 'Son' })]), el('div', { className: 'bloc' }, [el('div', { className: 'infos', id: 'infos' })]), el('div', { className: 'bloc', id: 'sorties' }, [el('h3', { textContent: 'Sortie audio' })]), el('div', { className: 'bloc', id: 'fenetres', hidden: true }), blocCopie());
   }
   function majPc() {
     Object.keys(courbes).forEach(function (n) {
@@ -727,6 +747,11 @@ section { margin-bottom: 26px; }
     p.append(el('section', {}, [el('h2', { textContent: 'Personnaliser' }), el('p', { className: 'aide', textContent: 'Clique sur une touche pour la changer, ou fais-la glisser pour la déplacer. L’iPad se met à jour tout seul.' })]));
     var nom = el('input', { value: config.pages[page].nom, maxLength: 20, oninput: function () { config.pages[page].nom = nom.value; maj(); } });
     var z = el('section', {}, [champ('Nom de cette page', nom)]);
+    var choixSuit = [['', 'Non, seulement quand je la touche']], suit = config.pages[page].suit || '';
+    fenetres.forEach(function (f) { choixSuit.push([f.processus, f.nom]); });
+    if (suit && !choixSuit.some(function (x) { return x[0].toLowerCase() === suit.toLowerCase(); })) { choixSuit.push([suit, suit]); }
+    z.append(champ('L’afficher seule quand cette appli est devant', liste(choixSuit, suit, function (v) { if (v) { config.pages[page].suit = v; } else { delete config.pages[page].suit; } maj(); })),
+      el('p', { className: 'aide', textContent: 'Ouvre d’abord l’appli sur le PC pour la voir dans cette liste.' }));
     [['Page vers la gauche', -1], ['Page vers la droite', 1]].forEach(function (x) {
       if (!config.pages[page + x[1]]) { return; }
       z.append(el('button', { className: 'bouton', textContent: x[0], onclick: function () { var g = config.pages.splice(page, 1)[0]; page += x[1]; config.pages.splice(page, 0, g); maj(); panneau(); } }));
@@ -765,10 +790,19 @@ section { margin-bottom: 26px; }
     var u = 'http://' + etatPc.pc.toLowerCase() + '.local:' + location.port;
     fetch(u + '/ping', { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { if (t === 'streamdeck') { location.replace(u + '/?k=' + cle); } }).catch(function () {});
   }
+  // Une page peut s'afficher quand son appli passe devant sur le PC ; elle ne change pas tant que l'appli reste la même
+  var devant = null;
+  function suivreAppli(n) {
+    if (edition || !config || !n || n === devant) { return; }
+    var premier = devant === null; devant = n; if (premier || musique || vuePc || $('repos') || Date.now() - dernierGeste < 3000) { return; }
+    for (var i = 0; i < config.pages.length; i++) {
+      if (config.pages[i].suit && config.pages[i].suit.toLowerCase() === n.toLowerCase()) { if (i !== page) { page = i; dessiner(); } return; }
+    }
+  }
   function rafraichir() {
     return appel('GET', '/etat').then(function (x) {
       document.body.classList.remove('horsligne'); pannes = 0;
-      var e = JSON.parse(x), m = $('mesures'); etatPc = e; noterMesures(); eclairer(); if (vuePc) { majPc(); if (++tourSon % 3 === 0) { lireSon(); } }
+      var e = JSON.parse(x), m = $('mesures'); etatPc = e; noterMesures(); eclairer(); if (vuePc) { majPc(); if (++tourSon % 3 === 0) { lireSon(); lireFenetres(); } } suivreAppli(e.devant);
       if (app && e.app !== app) { location.reload(); return; }
       app = e.app; numero = e.numero;
       if ((e.maj || 0) !== majPrete) { majPrete = e.maj || 0; dessiner(); }
@@ -784,6 +818,14 @@ section { margin-bottom: 26px; }
     });
   }
   function suivre() { rafraichir().then(function () { setTimeout(suivre, 1000); }); }
+  function lireOuvertes() {
+    appel('GET', '/fenetres').then(function (x) {
+      var vues = {}, l = JSON.parse(x).fenetres || []; if (!Array.isArray(l)) { l = [l]; }
+      l = l.filter(function (f) { if (f.processus === 'ApplicationFrameHost' || vues[f.processus]) { return false; } vues[f.processus] = true; return true; }).sort(function (a, b) { return a.nom.localeCompare(b.nom); });
+      var c = JSON.stringify(l.map(function (f) { return [f.processus, f.nom]; })), a = document.activeElement;
+      fenetres = l; if (c !== lireOuvertes.c && config && choisi < 0 && !(a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName))) { lireOuvertes.c = c; panneau(); }
+    }).catch(function () {}).then(function () { setTimeout(lireOuvertes, 5000); });
+  }
   function lireInfos() {
     appel('GET', '/infos').then(function (x) {
       infos = JSON.parse(x);
@@ -798,7 +840,7 @@ section { margin-bottom: 26px; }
     appel('GET', '/modeles.json').then(function (x) {
       JSON.parse(x).pages.forEach(function (pg) { pg.boutons.forEach(function (m) { if (m && m.type === 'raccourci') { modeles.push({ page: pg.nom, nom: m.nom, icone: m.icone, couleur: m.couleur, valeur: m.valeur }); } }); });
     }).catch(dire);
-    var s = el('script', { src: '/qr.js', onload: lireInfos }); document.head.append(s); }
+    var s = el('script', { src: '/qr.js', onload: function () { lireInfos(); lireOuvertes(); } }); document.head.append(s); }
   else {
     preparerMusique(); setInterval(battre, 500); setInterval(repos, 5000);
     ['pointerdown', 'keydown'].forEach(function (n) { document.addEventListener(n, function () { dernierGeste = Date.now(); }, true); });

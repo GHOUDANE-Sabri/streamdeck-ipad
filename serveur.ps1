@@ -27,6 +27,88 @@ Add-Type -Namespace Sdk -Name Win -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(int pid);
 '@
 
+# ---------- Fenetres ouvertes ----------
+$codeFenetres = @'
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Text;
+namespace Sdk {
+    public class Fenetre { public long Id; public int Pid; public string Titre; }
+    public static class Fenetres {
+        delegate bool Visite(IntPtr h, IntPtr p);
+        [DllImport("user32.dll")] static extern bool EnumWindows(Visite v, IntPtr p);
+        [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+        [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+        [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int n);
+        [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+        [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint n);
+        [DllImport("user32.dll", EntryPoint = "GetWindowLongW")] static extern int GetWindowLong(IntPtr h, int n);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder t, int n);
+        [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out int pid);
+        [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int n, out int v, int taille);
+        // Les memes fenetres que dans la barre des taches
+        public static Fenetre[] Lister() {
+            List<Fenetre> l = new List<Fenetre>();
+            EnumWindows(delegate(IntPtr h, IntPtr p) {
+                if (!IsWindowVisible(h)) return true;
+                int style = GetWindowLong(h, -20);
+                if ((style & 0x80) != 0 || (style & 0x08000000) != 0 || (GetWindow(h, 4) != IntPtr.Zero && (style & 0x40000) == 0)) return true;
+                int cache; if (DwmGetWindowAttribute(h, 14, out cache, 4) >= 0 && cache != 0) return true;
+                StringBuilder t = new StringBuilder(200); if (GetWindowText(h, t, 200) == 0) return true;
+                Fenetre f = new Fenetre(); f.Id = h.ToInt64(); f.Titre = t.ToString(); GetWindowThreadProcessId(h, out f.Pid); l.Add(f);
+                return true;
+            }, IntPtr.Zero);
+            return l.ToArray();
+        }
+        public static long Devant() { return GetForegroundWindow().ToInt64(); }
+        public static int Processus(long id) { int pid; GetWindowThreadProcessId(new IntPtr(id), out pid); return pid; }
+        public static void Montrer(long id) {
+            foreach (Fenetre f in Lister()) if (f.Id == id) {
+                IntPtr h = new IntPtr(id); if (IsIconic(h)) ShowWindow(h, 9);
+                if (!SetForegroundWindow(h)) throw new Exception("Windows a refuse de la mettre devant.");
+                return;
+            }
+            throw new Exception("Cette fenetre est fermee.");
+        }
+    }
+}
+'@
+$fenetresOk = $false
+try { Add-Type -TypeDefinition $codeFenetres; [void][Sdk.Fenetres]::Devant(); $fenetresOk = $true } catch { Noter "Fenetres indisponibles : $($_.Exception.Message)" }
+$nomsAppli = @{}
+# Nom affiche d'une appli, garde en memoire car le lire est lent
+function Nommer-Appli($processus) {
+    $n = $processus.ProcessName
+    if (-not $nomsAppli.ContainsKey($n)) {
+        $d = ''; try { $d = [string]$processus.MainModule.FileVersionInfo.FileDescription } catch { }
+        if (-not $d.Trim()) { $d = $n }
+        $nomsAppli[$n] = $d.Trim()
+    }
+    return $nomsAppli[$n]
+}
+$vuDevant = @{ id = [long]0; nom = '' }
+function Lire-Devant {
+    if (-not $fenetresOk) { return '' }
+    try {
+        $h = [Sdk.Fenetres]::Devant()
+        if ($h -ne $vuDevant.id) { $vuDevant.nom = ''; $vuDevant.id = $h; if ($h) { $vuDevant.nom = (Get-Process -Id ([Sdk.Fenetres]::Processus($h)) -ErrorAction Stop).ProcessName } }
+    } catch { $vuDevant.nom = '' }
+    return $vuDevant.nom
+}
+function Lister-Fenetres {
+    if (-not $fenetresOk) { return }
+    $devant = [Sdk.Fenetres]::Devant()
+    foreach ($f in [Sdk.Fenetres]::Lister()) {
+        $q = Get-Process -Id $f.Pid -ErrorAction SilentlyContinue
+        if (-not $q -or $q.Id -eq $PID) { continue }
+        # Les applis du Store partagent toutes le meme programme : leur titre sert de nom
+        $n = $f.Titre; if ($q.ProcessName -ne 'ApplicationFrameHost') { $n = Nommer-Appli $q }
+        @{ id = [string]$f.Id; nom = $n; titre = $f.Titre; processus = $q.ProcessName; devant = $f.Id -eq $devant }
+    }
+}
+
 # ---------- Sorties audio (Windows Core Audio) ----------
 $codeAudio = @'
 using System;
@@ -492,6 +574,7 @@ function Verifier-Config([string]$texte) {
     foreach ($p in $pages) {
         if ($p.nom -isnot [string] -or $p.nom.Length -gt 20) { throw 'Nom de page invalide.' }
         if (@($p.boutons).Count -ne 15) { throw 'Page invalide.' }
+        if ($null -ne $p.suit -and ($p.suit -isnot [string] -or $p.suit -notmatch '^[^"\\/:*?<>|\r\n]{0,60}\z')) { throw 'Appli de la page invalide.' }
         foreach ($b in $p.boutons) {
             if ($null -eq $b) { continue }
             foreach ($k in 'id', 'nom', 'icone', 'couleur', 'type', 'valeur') { if ($b.$k -isnot [string]) { throw 'Touche invalide.' } }
@@ -868,6 +951,12 @@ $ecouteMedia = [PowerShell]::Create()
 }).AddArgument($etat)
 [void]$ecouteMedia.BeginInvoke()
 
+# ---------- Texte envoye par l'iPad ----------
+function Copier-Texte([string]$t) {
+    Add-Type -AssemblyName System.Windows.Forms
+    [Windows.Forms.Clipboard]::SetDataObject(($t -replace "`r?`n", "`r`n"), $true, 5, 50)
+}
+
 # ---------- Serveur ----------
 function Envoyer($client, [string]$statut, [string]$type, [byte[]]$b, [string]$plus = '') {
     $t = "HTTP/1.1 $statut`r`nContent-Type: $type`r`nContent-Length: $($b.Length)`r`nCache-Control: no-store`r`nX-Content-Type-Options: nosniff`r`nX-Frame-Options: DENY`r`nReferrer-Policy: no-referrer`r`n${plus}Connection: close`r`n`r`n"
@@ -902,7 +991,7 @@ function Traiter($client, [string]$premiere, [string]$corps) {
         'GET /editer' { Repondre-Fichier $client 'text/html; charset=utf-8' 'page.html'; return }
         'GET /config' { Repondre $client '200 OK' 'application/json' $script:configTexte; return }
         'GET /etat'   {
-            Repondre $client '200 OK' 'application/json' (ConvertTo-Json -Compress -InputObject @{ cpu = $etat.cpu; ram = $etat.ram; gpu = $etat.gpu; disque = $etat.disque; version = $script:version; app = $app; media = $etat.media; numero = $numero; maj = $maj.prete; volume = $etat.volume; muet = $etat.muet; micro = $etat.micro; montee = $etat.montee; descente = $etat.descente; batterie = $etat.batterie; secteur = $etat.secteur; allume = $etat.allume; pc = $env:COMPUTERNAME }); return
+            Repondre $client '200 OK' 'application/json' (ConvertTo-Json -Compress -InputObject @{ cpu = $etat.cpu; ram = $etat.ram; gpu = $etat.gpu; disque = $etat.disque; version = $script:version; app = $app; media = $etat.media; numero = $numero; maj = $maj.prete; volume = $etat.volume; muet = $etat.muet; micro = $etat.micro; montee = $etat.montee; descente = $etat.descente; batterie = $etat.batterie; secteur = $etat.secteur; allume = $etat.allume; pc = $env:COMPUTERNAME; devant = (Lire-Devant) }); return
         }
         'GET /infos'  {
             $sorties = @()
@@ -963,6 +1052,25 @@ function Traiter($client, [string]$premiere, [string]$corps) {
                 }
                 Repondre $client '200 OK' 'text/plain' 'ok'
             } catch { Repondre $client '500 Internal Server Error' 'text/plain' "Volume non changé : $($_.Exception.Message)" }
+            return
+        }
+        'GET /fenetres' {
+            # Le titre d'une fenetre peut etre prive : il ne part que s'il faut distinguer deux fenetres de la meme appli
+            $l = @(Lister-Fenetres); $n = @{}; foreach ($f in $l) { $n[$f.nom] = 1 + [int]$n[$f.nom] }
+            $l = @($l | ForEach-Object { $t = ''; if ($n[$_.nom] -gt 1) { $t = $_.titre }; @{ id = $_.id; nom = $_.nom; titre = $t; processus = $_.processus; devant = $_.devant } })
+            Repondre $client '200 OK' 'application/json' (ConvertTo-Json -Compress -Depth 3 -InputObject @{ fenetres = $l }); return
+        }
+        'POST /fenetre' {
+            $v = Lire-Param $params 'id'
+            if (-not $fenetresOk -or $v -notmatch '^-?\d{1,19}\z') { Repondre $client '400 Bad Request' 'text/plain' 'Fenêtre invalide.'; return }
+            try { Passer-Devant; [Sdk.Fenetres]::Montrer([long]$v); Repondre $client '200 OK' 'text/plain' 'ok' }
+            catch { Repondre $client '500 Internal Server Error' 'text/plain' "Fenêtre non affichée. Elle est peut-être fermée." }
+            return
+        }
+        'POST /copier' {
+            if (-not $corps -or $corps.Length -gt 20000) { Repondre $client '400 Bad Request' 'text/plain' 'Texte vide ou trop long.'; return }
+            try { Copier-Texte $corps; Repondre $client '200 OK' 'text/plain' 'ok' }
+            catch { Noter "Copie : $($_.Exception.Message)"; Repondre $client '500 Internal Server Error' 'text/plain' 'Le PC n''a pas pu copier le texte.' }
             return
         }
         'POST /sortie' {

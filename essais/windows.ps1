@@ -57,6 +57,15 @@ function Lire-Bloc { foreach ($p in Get-Process notepad -ErrorAction SilentlyCon
 $r = Appel POST '/action/e2'; Start-Sleep 7; Verif 'l''appli ouverte passe devant' ((Devant) -eq 'notepad') (Devant)
 $t = Lire-Bloc; Verif 'suite : bloc-notes puis texte' ($t -match 'Bonjour : suite' -and $t -match 'fin') "[$t]"
 $r = Appel POST '/action/e1'; Start-Sleep 2; $t = Lire-Bloc; Verif 'texte accentue' ($t.Contains('Été à 5 € 😀') -and $t.Contains('ligne 2')) "[$t]"
+$f = @(((Appel GET '/fenetres').texte | ConvertFrom-Json).fenetres); $np = @($f | Where-Object { $_.processus -eq 'notepad' })[0]
+Verif 'fenetres ouvertes' ($np -and $np.devant -and $np.nom) (($f | ForEach-Object { "$($_.nom) [$($_.processus)] titre=$($_.titre)" }) -join ' ; ')
+Verif 'appli devant' (((Appel GET '/etat').texte | ConvertFrom-Json).devant -eq 'notepad') ((Appel GET '/etat').texte | ConvertFrom-Json).devant
+Add-Type -Namespace T -Name R -MemberDefinition '[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n);'
+$h = (Get-Process notepad)[0].MainWindowHandle; [void][T.R]::ShowWindow($h, 6); Start-Sleep 1; "fenetre reduite, devant : $(Devant)"
+$r = Appel POST "/fenetre?id=$($np.id)"; Start-Sleep 1; Verif 'fenetre reduite remise devant' ((Devant) -eq 'notepad') "$($r.code) $(Devant)"
+$r = Appel POST '/fenetre?id=1'; Verif 'fenetre fermee refusee' ($r.code -eq 500) $r.code
+$r = Appel POST '/copier' "Été 😀`nligne 2"; $t = Get-Clipboard -Raw; Verif 'texte copie sur le PC' ($r.code -eq 200 -and $t -eq "Été 😀`r`nligne 2") "$($r.code) [$t]"
+$c.pages[0] | Add-Member suit 'notepad' -Force; $r = Appel POST '/config' (ConvertTo-Json $c -Depth 8); Verif 'page liee a une appli' ($r.code -eq 200) $r.texte
 Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force
 $r = Appel GET '/icone-app/e3'; Add-Type -AssemblyName System.Drawing
 if ($r.code -eq 200) { $b = New-Object Drawing.Bitmap (New-Object IO.MemoryStream(, $r.octets)); $vu = 0; $vide = 0; for ($x = 0; $x -lt 96; $x += 4) { for ($y = 0; $y -lt 96; $y += 4) { if ($b.GetPixel($x, $y).A -eq 0) { $vide++ } else { $vu++ } } }; Verif 'icone d''appli' ($vu -gt 50 -and $vide -gt 20) "pleins $vu vides $vide"; "ICONE64 $([Convert]::ToBase64String($r.octets))" } else { Verif 'icone d''appli' $false "$($r.code) $($r.texte)" }
@@ -101,18 +110,18 @@ Copy-Item $noms $depot; $py = (Get-Command python).Source
 function Rediriger($f) { $x = [IO.File]::ReadAllText($f); $x = $x -replace 'https://raw\.githubusercontent\.com/GHOUDANE-Sabri/streamdeck-ipad/main', 'http://127.0.0.1:9912'; $x = $x.Replace('$pause = 1800', '$pause = 3'); [IO.File]::WriteAllText($f, $x, (New-Object Text.UTF8Encoding $true)) }
 Rediriger "$m\serveur.ps1"; Rediriger "$depot\serveur.ps1"
 $c = [IO.File]::ReadAllText("$m\touches-depart.json") | ConvertFrom-Json; $c.pages[0].boutons[0].nom = 'Ma touche été'; [IO.File]::WriteAllText("$m\touches.json", (ConvertTo-Json $c -Depth 8))
-& $py essais/../publier.py $depot 7
+& $py essais/../publier.py $depot 98
 $web = Start-Process $py -ArgumentList '-m http.server 9912 --bind 127.0.0.1' -WorkingDirectory $depot -PassThru -WindowStyle Hidden
 $ancien = ([IO.File]::ReadAllText("$m\version.json") | ConvertFrom-Json).version
 Start-Process cmd.exe -ArgumentList '/c Lancer.cmd' -WorkingDirectory $m -WindowStyle Minimized
 function Numero { try { ((Appel GET '/etat').texte | ConvertFrom-Json).numero } catch { 0 } }
-$n = 0; for ($x = 0; $x -lt 40 -and $n -ne 7; $x++) { Start-Sleep 1; if (Test-Path "$m\cle.txt") { $k = [IO.File]::ReadAllText("$m\cle.txt").Trim(); $n = Numero } }
-Verif "version $ancien vers 7" ($n -eq 7) "en $x s"
+$n = 0; for ($x = 0; $x -lt 40 -and $n -ne 98; $x++) { Start-Sleep 1; if (Test-Path "$m\cle.txt") { $k = [IO.File]::ReadAllText("$m\cle.txt").Trim(); $n = Numero } }
+Verif "version $ancien vers la nouvelle" ($n -eq 98) "en $x s"
 $c = (Appel GET '/config').texte | ConvertFrom-Json; Verif 'touches gardees et page Outils ajoutee' ($c.pages[0].boutons[0].nom -eq 'Ma touche été' -and $c.pages[-1].nom -eq 'Outils') (($c.pages | ForEach-Object nom) -join ', ')
 Verif 'lancement avec Windows active' (Test-Path $lnk)
-$x = [IO.File]::ReadAllText("$depot\serveur.ps1"); [IO.File]::WriteAllText("$depot\serveur.ps1", $x.Replace("`$ErrorActionPreference = 'Stop'", "throw 'panne'"), (New-Object Text.UTF8Encoding $true)); & $py publier.py $depot 8
+$x = [IO.File]::ReadAllText("$depot\serveur.ps1"); [IO.File]::WriteAllText("$depot\serveur.ps1", $x.Replace("`$ErrorActionPreference = 'Stop'", "throw 'panne'"), (New-Object Text.UTF8Encoding $true)); & $py publier.py $depot 99
 for ($x = 0; $x -lt 30 -and -not (Test-Path "$m\maj-refusee"); $x++) { Start-Sleep 1 }; Start-Sleep 8
-Verif 'version cassee refusee, la 7 revient' ((Test-Path "$m\maj-refusee") -and (Numero) -eq 7) "version $(Numero)"
+Verif 'version cassee refusee, la precedente revient' ((Test-Path "$m\maj-refusee") -and (Numero) -eq 98) "version $(Numero)"
 Stop-Process -Id $web.Id -Force; '--- journal de la mise a jour'; Get-Content "$m\journal.txt" -Encoding UTF8
 Start-Sleep 2; '--- journal'; Get-Content (Join-Path $d 'journal.txt') -Encoding UTF8
 Arreter
