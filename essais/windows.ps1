@@ -16,7 +16,8 @@ Get-ChildItem $d | ForEach-Object { Set-Content -LiteralPath $_.FullName -Stream
 
 '== 1. Lancement par double-clic sur Lancer.cmd'
 $env:SDK_DEMARRAGE = '1'
-Start-Process (Join-Path $d 'Lancer.cmd') -WindowStyle Minimized
+# cmd.exe directement : un fichier telecharge ouvrirait la fenetre d'avertissement de Windows
+Start-Process cmd.exe -ArgumentList '/c Lancer.cmd' -WorkingDirectory $d -WindowStyle Minimized
 Verif 'le serveur repond' ((Attendre-Port) -ge 0)
 $env:SDK_DEMARRAGE = ''; Start-Sleep 14
 $k = [IO.File]::ReadAllText((Join-Path $d 'cle.txt')).Trim()

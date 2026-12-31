@@ -21,6 +21,6 @@ jobs:
           $fini = $p.WaitForExit(240000)
           if (-not $fini) { Get-CimInstance Win32_Process | Where-Object CommandLine -match 'serveur|Lancer|Demarrage|windows.ps1|notepad|calc' | ForEach-Object { "PROC $($_.ProcessId) $($_.ParentProcessId) $($_.CommandLine)" } }
           Get-Content sortie.txt -Encoding UTF8; '--- erreurs'; Get-Content erreurs.txt
-          Get-Content "$env:TEMP\Stream Deck é & co\journal.txt" -Encoding UTF8 -ErrorAction SilentlyContinue
+          Get-ChildItem $env:TEMP -Filter 'Stream Deck*' | ForEach-Object { Get-Content -LiteralPath "$($_.FullName)\journal.txt" -Encoding UTF8 }
           if (-not $fini) { 'BLOQUE'; [Environment]::Exit(1) }
           [Environment]::Exit($p.ExitCode)
