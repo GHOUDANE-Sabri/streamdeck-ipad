@@ -1,0 +1,21 @@
+name: Essais Windows
+on:
+  push:
+    branches: [essais]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Essais avec Windows PowerShell 5.1
+        shell: powershell
+        run: ./essais/windows.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: resultats
+          path: resultats
+          if-no-files-found: ignore
