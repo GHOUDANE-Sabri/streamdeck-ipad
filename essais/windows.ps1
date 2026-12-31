@@ -52,7 +52,10 @@ $r = Appel POST '/config' (ConvertTo-Json $c -Depth 8); Verif 'enregistrer' ($r.
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 Add-Type -Namespace T -Name W -MemberDefinition '[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern int GetWindowThreadProcessId(IntPtr h, out int p); [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr a, IntPtr b, string c, string t); [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, System.Text.StringBuilder t);'
 function Devant { $p = 0; [void][T.W]::GetWindowThreadProcessId([T.W]::GetForegroundWindow(), [ref]$p); (Get-Process -Id $p).ProcessName }
-function Lire-Bloc { foreach ($p in Get-Process notepad -ErrorAction SilentlyContinue) { $h = [T.W]::FindWindowEx($p.MainWindowHandle, [IntPtr]::Zero, 'Edit', $null); if ($h -ne [IntPtr]::Zero) { $b = New-Object Text.StringBuilder 4000; [void][T.W]::SendMessage($h, 13, [IntPtr]4000, $b); return $b.ToString() } }; return '' }
+function Lire-Bloc { foreach ($p in Get-Process notepad -ErrorAction SilentlyContinue) { $h = [T.W]::FindWindowEx($p.MainWindowHandle, [IntPtr]::Zero, 'Edit', $null); if ($h -ne [IntPtr]::Zero) { $b = New-Object Text.StringBuilder 4000; [void][T.W]::SendMessage($h, 13, [IntPtr]4000, $b); return $b.ToString() }
+    # Le Bloc-notes du Store n'a pas de champ Edit : on passe par l'accessibilite
+    try { $e = [Windows.Automation.AutomationElement]::FromHandle($p.MainWindowHandle).FindFirst('Descendants', (New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Document))); if ($e) { return $e.GetCurrentPattern([Windows.Automation.TextPattern]::Pattern).DocumentRange.GetText(4000) } } catch { "lecture : $_" } }; return '' }
+function Attendre-Bloc($motif) { for ($x = 0; $x -lt 20; $x++) { $t = "$(Lire-Bloc)"; if ($t -match $motif) { break }; Start-Sleep -Milliseconds 500 }; return $t }
 foreach ($q in Get-Process PickerHost, WWAHost -ErrorAction SilentlyContinue) { "fenetre du systeme fermee : [$($q.MainWindowTitle)] $($q.ProcessName)"; Stop-Process -Id $q.Id -Force -ErrorAction SilentlyContinue }
 $calme = 0; $av = ''; for ($x = 0; $x -lt 40 -and $calme -lt 8; $x++) { Start-Sleep 1; $n = Devant; if ($n -eq $av) { $calme++ } else { $calme = 0; $av = $n } }
 "devant avant : $(Devant)"
@@ -60,7 +63,7 @@ $chrono = [Diagnostics.Stopwatch]::StartNew(); $r = Appel POST '/action/e2'; $vu
 while ($chrono.Elapsed.TotalSeconds -lt 14) { $x = "$(Devant) / $((@(((Appel GET '/fenetres').texte | ConvertFrom-Json).fenetres) | ForEach-Object processus) -join ',')"; if ($x -ne $vu) { $vu = $x; $suivi += "$([int]$chrono.ElapsedMilliseconds) ms $x" }; Start-Sleep -Milliseconds 200 }
 "devant suivi : $($suivi -join ' | ')"; Verif 'l''appli ouverte passe devant' ((Devant) -eq 'notepad') (Devant)
 $t = Lire-Bloc; Verif 'suite : bloc-notes puis texte' ($t -match 'Bonjour : suite' -and $t -match 'fin') "[$t]"
-$r = Appel POST '/action/e1'; Start-Sleep 2; $t = Lire-Bloc; Verif 'texte accentue' ($t.Contains('Été à 5 € 😀') -and $t.Contains('ligne 2')) "[$t]"
+$r = Appel POST '/action/e1'; $t = Attendre-Bloc 'ligne 2'; Verif 'texte accentue' ($t.Contains('Été à 5 € 😀') -and $t.Contains('ligne 2')) "[$t]"
 $f = @(((Appel GET '/fenetres').texte | ConvertFrom-Json).fenetres); $np = @($f | Where-Object { $_.processus -eq 'notepad' })[0]
 Verif 'fenetres ouvertes' ($np -and $np.devant -and $np.nom) (($f | ForEach-Object { "$($_.nom) [$($_.processus)] titre=$($_.titre)" }) -join ' ; ')
 Verif 'appli devant' (((Appel GET '/etat').texte | ConvertFrom-Json).devant -eq 'notepad') ((Appel GET '/etat').texte | ConvertFrom-Json).devant
@@ -73,7 +76,7 @@ $c.pages[0] | Add-Member suit 'notepad' -Force; $r = Appel POST '/config' (Conve
 Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process
 Start-Sleep 1; $null = (New-Object -ComObject WScript.Shell).SendKeys('^{ESC}'); Start-Sleep 3; $avant = Devant
 $r = Appel POST '/action/e2'; Start-Sleep 9; Verif 'appli devant meme avec le menu Demarrer ouvert' ((Devant) -eq 'notepad') "avant $avant, apres $(Devant)"
-$t = Lire-Bloc; Verif 'texte ecrit avec le menu Demarrer ouvert' ($t -match 'Bonjour : suite') "[$t]"
+$t = Attendre-Bloc 'fin'; Verif 'texte ecrit avec le menu Demarrer ouvert' ($t -match 'Bonjour : suite') "[$t]"
 Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force
 $r = Appel GET '/icone-app/e3'; Add-Type -AssemblyName System.Drawing
 if ($r.code -eq 200) { $b = New-Object Drawing.Bitmap (New-Object IO.MemoryStream(, $r.octets)); $vu = 0; $vide = 0; for ($x = 0; $x -lt 96; $x += 4) { for ($y = 0; $y -lt 96; $y += 4) { if ($b.GetPixel($x, $y).A -eq 0) { $vide++ } else { $vu++ } } }; Verif 'icone d''appli' ($vu -gt 50 -and $vide -gt 20) "pleins $vu vides $vide"; "ICONE64 $([Convert]::ToBase64String($r.octets))" } else { Verif 'icone d''appli' $false "$($r.code) $($r.texte)" }
