@@ -49,7 +49,8 @@ button, input, select { font: inherit; color: inherit; }
 #pages button { border: 0; border-radius: 6px; background: var(--fond); color: var(--gris); height: 44px; padding: 0 14px; flex: none; white-space: nowrap; font-weight: 500; touch-action: manipulation; }
 #pages button.active { background: var(--ivoire); color: var(--encre); font-weight: 700; }
 #pages button.maj { background: #f2a93b; color: var(--encre); font-weight: 700; margin-right: 8px; }
-/* Musique et PC restent visibles même quand les pages débordent */
+/* PC et Musique restent visibles même quand les pages débordent */
+#pages .debut { position: -webkit-sticky; position: sticky; left: 0; z-index: 1; }
 #pages .fixe { position: -webkit-sticky; position: sticky; right: 0; display: flex; gap: 2px; flex: none; margin-left: auto; padding-left: 10px; background: var(--fond); }
 
 #pc { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; display: grid; column-gap: 34px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-content: start; }
@@ -59,6 +60,17 @@ button, input, select { font: inherit; color: inherit; }
 .mesure span { display: block; color: var(--gris); }
 .mesure b { display: block; font: 700 58px/1.1 var(--chiffres); font-variant-numeric: tabular-nums; }
 .mesure svg { display: block; width: 100%; height: 58px; margin-top: 6px; border-bottom: 1px solid var(--trait); }
+#lecteur { grid-row: span 2; }
+#lecteur #encours { display: grid; grid-template-columns: 172px minmax(0, 1fr); column-gap: 18px; align-content: start; gap: 4px 18px; }
+#lecteur #pochette { width: 172px; margin: 0; grid-row: 1 / 5; }
+#lecteur #titre { font-size: 22px; }
+#lecteur #artiste { font-size: 16px; }
+#lecteur .cmds button { height: 52px; padding: 14px 0; }
+#lecteur #jauge { padding: 14px 0; }
+#volume { margin-top: 10px; }
+#envies { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+#envies button { flex: 1 1 46%; min-width: 0; height: 46px; padding: 0 12px; border: 0; border-radius: 6px; background: var(--haut); text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; touch-action: manipulation; }
+#envies .cherche { flex-basis: 100%; background: var(--ivoire); color: var(--encre); font-weight: 700; text-align: center; }
 .infos { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .infos p { margin: 0; color: var(--gris); font-size: 14px; }
 .infos b { display: block; color: var(--ivoire); font: 700 24px/1.2 var(--chiffres); margin-top: 2px; }
@@ -248,13 +260,13 @@ section { padding-bottom: 16px; margin-bottom: 18px; border-bottom: 1px solid va
     document.body.classList.toggle('sombre', config.style === 'sombre');
     var p = $('pages'), defile = p.scrollLeft; p.textContent = '';
     if (majPrete) { p.append(el('button', { className: 'maj', textContent: 'Mettre à jour', onclick: installer })); }
+    if (!edition) { p.append(el('button', { textContent: 'PC', className: 'debut' + (vuePc ? ' active' : ''), onclick: function () { voirMusique(false); voirPc(true); dessiner(); } })); }
     {
       config.pages.forEach(function (pg, n) {
         p.append(el('button', { textContent: pg.nom, className: n === page && !musique && !vuePc ? 'active' : '', onclick: function () { page = n; voirMusique(false); voirPc(false); choisi = -1; dessiner(); panneau(); } }));
       });
     }
-    if (!edition) { var fx = el('div', { className: 'fixe' }); p.append(fx); fx.append(el('button', { textContent: 'Musique', className: musique ? 'active' : '', onclick: function () { voirPc(false); voirMusique(true); dessiner(); } }));
-      fx.append(el('button', { textContent: 'PC', className: vuePc ? 'active' : '', onclick: function () { voirMusique(false); voirPc(true); dessiner(); } })); }
+    if (!edition) { var fx = el('div', { className: 'fixe' }); p.append(fx); fx.append(el('button', { textContent: 'Musique', className: musique ? 'active' : '', onclick: function () { voirPc(false); voirMusique(true); dessiner(); } })); }
     if (edition && config.pages.length < 8) {
       p.append(el('button', { textContent: '+ Page', onclick: function () {
         config.pages.push({ nom: 'Page ' + (config.pages.length + 1), boutons: Array(15).fill(null) });
@@ -262,8 +274,8 @@ section { padding-bottom: 16px; margin-bottom: 18px; border-bottom: 1px solid va
       } }));
     }
     // Garde la page choisie visible dans la barre
-    p.scrollLeft = defile; var a = p.querySelector(':scope > .active'), cache = edition ? 0 : 160;
-    if (a) { if (a.offsetLeft - p.offsetLeft < p.scrollLeft) { p.scrollLeft = a.offsetLeft - p.offsetLeft; } else if (a.offsetLeft - p.offsetLeft + a.offsetWidth > p.scrollLeft + p.clientWidth - cache) { p.scrollLeft = a.offsetLeft - p.offsetLeft + a.offsetWidth - p.clientWidth + cache; } }
+    p.scrollLeft = defile; var a = p.querySelector(':scope > .active'), cache = edition ? 0 : 100, debut = edition ? 0 : 56;
+    if (a) { if (a.offsetLeft - p.offsetLeft - debut < p.scrollLeft) { p.scrollLeft = a.offsetLeft - p.offsetLeft - debut; } else if (a.offsetLeft - p.offsetLeft + a.offsetWidth > p.scrollLeft + p.clientWidth - cache) { p.scrollLeft = a.offsetLeft - p.offsetLeft + a.offsetWidth - p.clientWidth + cache; } }
   }
   function installer() {
     message('Mise à jour en cours…');
@@ -353,7 +365,7 @@ section { padding-bottom: 16px; margin-bottom: 18px; border-bottom: 1px solid va
   function noterMesures() { Object.keys(courbes).forEach(function (n) { courbes[n].push(typeof etatPc[n] === 'number' ? etatPc[n] : null); if (courbes[n].length > 120) { courbes[n].shift(); } }); }
   function voirPc(oui) {
     document.body.classList.toggle('vuepc', oui); vuePc = oui; $('pc').hidden = !oui; $('grille').hidden = oui || musique;
-    if (oui) { if (!$('pc').firstChild) { batirPc(); } majPc(); lireSon(); lireFenetres(); }
+    if (oui) { if (!$('pc').firstChild) { batirPc(); } $('lecteur').prepend($('encours')); afficherMedia(); raccourcisMusique(); majPc(); lireSon(); lireFenetres(); }
   }
   function lireFenetres() {
     if (!vuePc) { return; }
@@ -375,13 +387,19 @@ section { padding-bottom: 16px; margin-bottom: 18px; border-bottom: 1px solid va
       appel('POST', '/copier', t.value).then(function () { t.value = ''; t.blur(); message('Copié. Fais Ctrl+V sur le PC.'); }).catch(dire);
     } })]);
   }
+  // Sous le lecteur : les playlists gardées, puis la recherche
+  function raccourcisMusique() {
+    var z = $('envies'); if (!z || !config) { return; } z.textContent = '';
+    ((config.deezer && config.deezer.favoris) || []).slice(0, 4).forEach(function (f) { z.append(el('button', { textContent: f.nom, onclick: function () { jouer(f.type, f.id, f.nom); } })); });
+    z.append(el('button', { className: 'cherche', textContent: 'Chercher une musique', onclick: function () { voirPc(false); voirMusique(true); dessiner(); } }));
+  }
   function batirPc() {
     var m = el('div', { className: 'bloc large' });
     [['cpu', 'Processeur'], ['ram', 'Mémoire'], ['gpu', 'Carte graphique']].forEach(function (c) {
       var g = document.createElement('div'); g.innerHTML = '<svg viewBox="0 0 119 100" preserveAspectRatio="none"><path fill="#f3f0e8" fill-opacity=".16"/><path fill="none" stroke="#f3f0e8" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>';
       m.append(el('div', { className: 'mesure', id: 'm-' + c[0] }, [el('span', { textContent: c[1] }), el('b'), g.firstChild]));
     });
-    $('pc').append(m, el('div', { className: 'bloc', id: 'son' }, [el('h3', { textContent: 'Son' })]), el('div', { className: 'bloc' }, [el('div', { className: 'infos', id: 'infos' })]), el('div', { className: 'bloc', id: 'sorties' }, [el('h3', { textContent: 'Sortie audio' })]), el('div', { className: 'bloc', id: 'fenetres', hidden: true }), blocCopie());
+    $('pc').append(m, el('div', { className: 'bloc', id: 'lecteur' }, [el('div', { id: 'volume' }), el('div', { id: 'envies' })]), el('div', { className: 'bloc' }, [el('div', { className: 'infos', id: 'infos' })]), el('div', { className: 'bloc', id: 'fenetres', hidden: true }), el('div', { className: 'bloc', id: 'sorties' }, [el('h3', { textContent: 'Sortie audio' })]), blocCopie(), el('div', { className: 'bloc', id: 'son', hidden: true }));
   }
   function majPc() {
     Object.keys(courbes).forEach(function (n) {
@@ -412,9 +430,10 @@ section { padding-bottom: 16px; margin-bottom: 18px; border-bottom: 1px solid va
     if (!vuePc || Date.now() - glisse < 1500) { return; }
     appel('GET', '/son').then(function (x) {
       if (Date.now() - glisse < 1500 || x === lireSon.x) { return; } lireSon.x = x;
-      var s = JSON.parse(x), z = $('son'), o = $('sorties'); z.textContent = ''; z.append(el('h3', { textContent: 'Son' }));
-      if (!s.disponible || typeof s.volume !== 'number') { z.append(el('p', { className: 'aide', textContent: s.disponible ? 'Aucune sortie audio branchée.' : 'Le réglage du son n’est pas disponible sur ce PC.' })); }
-      else { z.append(reglette('Volume du PC', s.volume, s.muet, 'pc')); s.applis.forEach(function (a) { z.append(reglette(a.nom, a.volume, a.muet, a.id)); }); }
+      var s = JSON.parse(x), z = $('son'), o = $('sorties'), w = $('volume'), ok = s.disponible && typeof s.volume === 'number'; z.textContent = ''; w.textContent = '';
+      if (ok) { w.append(reglette('Volume du PC', s.volume, s.muet, 'pc')); } else { w.append(el('p', { className: 'aide', textContent: s.disponible ? 'Aucune sortie audio branchée.' : 'Le réglage du son n’est pas disponible sur ce PC.' })); }
+      z.hidden = !ok || !s.applis.length; z.append(el('h3', { textContent: 'Volume de chaque appli' }));
+      if (ok) { s.applis.forEach(function (a) { z.append(reglette(a.nom, a.volume, a.muet, a.id)); }); }
       o.textContent = ''; o.append(el('h3', { textContent: 'Sortie audio' })); o.hidden = !s.sorties.length;
       s.sorties.forEach(function (a) { o.append(el('button', { className: 'sortie' + (a.defaut ? ' active' : ''), textContent: a.nom, onclick: function () { lireSon.x = ''; appel('POST', '/sortie?id=' + encodeURIComponent(a.id)).then(function (t) { message(t); lireSon(true); }).catch(dire); } })); });
     }).catch(function () {});
@@ -464,7 +483,7 @@ section { padding-bottom: 16px; margin-bottom: 18px; border-bottom: 1px solid va
   var clic = null, musique = false, media = null, mediaLu = 0, attendu = null, onglet = 'miennes', demande = 0, bibli = false;
   function voirMusique(oui) {
     musique = oui; $('musique').hidden = !oui; $('grille').hidden = oui || vuePc;
-    if (oui) { afficherMedia(); if (!bibli) { bibli = true; choisirOnglet('miennes'); } }
+    if (oui) { $('musique').prepend($('encours')); afficherMedia(); if (!bibli) { bibli = true; choisirOnglet('miennes'); } }
   }
   function mmss(s) { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
   function position() { return media ? Math.min(media.duree, media.position + (media.joue ? (Date.now() - mediaLu) / 1000 : 0)) : 0; }
@@ -475,7 +494,7 @@ section { padding-bottom: 16px; margin-bottom: 18px; border-bottom: 1px solid va
   }
   function afficherMedia() {
     var m = media || {}, mini = $('mini');
-    mini.hidden = edition || musique || !m.titre;
+    mini.hidden = edition || musique || vuePc || !m.titre;
     mini.textContent = m.titre ? '♪ ' + m.titre + (m.artiste ? ' · ' + m.artiste : '') : '';
     $('titre').textContent = m.titre || 'Aucune musique en cours';
     $('artiste').textContent = m.artiste || '';
@@ -890,7 +909,7 @@ section { padding-bottom: 16px; margin-bottom: 18px; border-bottom: 1px solid va
 
   /* ---------- Suivi du PC ---------- */
   var pannes = 0;
-  function charger() { return appel('GET', '/config').then(function (x) { config = JSON.parse(x); historique.dernier = JSON.stringify(config); dessiner(); if (musique && onglet === 'miennes' && $('tete').hidden) { choisirOnglet('miennes'); } else if (!musique) { bibli = false; } }); }
+  function charger() { return appel('GET', '/config').then(function (x) { var premier = !config; config = JSON.parse(x); if (premier && !edition) { voirPc(true); } historique.dernier = JSON.stringify(config); dessiner(); if (musique && onglet === 'miennes' && $('tete').hidden) { choisirOnglet('miennes'); } else if (!musique) { bibli = false; } }); }
   function horloge() { var d = new Date(); $('heure').textContent = d.getHours() + ':' + ('0' + d.getMinutes()).slice(-2); }
   function secours() {
     // Le PC a changé d'adresse : on le retrouve par son nom
@@ -902,9 +921,9 @@ section { padding-bottom: 16px; margin-bottom: 18px; border-bottom: 1px solid va
   var devant = null;
   function suivreAppli(n) {
     if (edition || !config || !n || n === devant) { return; }
-    var premier = devant === null; devant = n; if (premier || musique || vuePc || $('repos') || Date.now() - dernierGeste < 3000) { return; }
+    var premier = devant === null; devant = n; if (premier || musique || $('repos') || Date.now() - dernierGeste < 3000) { return; }
     for (var i = 0; i < config.pages.length; i++) {
-      if (config.pages[i].suit && config.pages[i].suit.toLowerCase() === n.toLowerCase()) { if (i !== page) { page = i; dessiner(); } return; }
+      if (config.pages[i].suit && config.pages[i].suit.toLowerCase() === n.toLowerCase()) { if (i !== page || vuePc) { page = i; voirPc(false); dessiner(); } return; }
     }
   }
   function rafraichir() {
