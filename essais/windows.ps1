@@ -112,6 +112,24 @@ $neuf = @(Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $avant -no
 Serveurs | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }; Start-Sleep 7; $s = Attendre-Port 25; Verif 'relance seul apres un plantage' ($s -ge 0) "$s s"
 $r = Appel POST '/demarrage?actif=0'; Verif 'lancement automatique coupe' (-not (Test-Path $lnk)) $r.texte
 Arreter
+'== 5 bis. Fichier des touches abime, demandes abimees'
+function Relancer-Ici { Remove-Item "$d\arret" -Force -ErrorAction SilentlyContinue; Start-Process cmd.exe -ArgumentList '/c Lancer.cmd' -WorkingDirectory $d -WindowStyle Minimized; for ($x = 0; $x -lt 40; $x++) { Start-Sleep -Milliseconds 500; if ((Appel GET '/ping').texte -eq 'streamdeck') { return } } }
+Relancer-Ici
+$c = (Appel GET '/config').texte | ConvertFrom-Json; $c.pages[0].nom = 'Avant'; $null = Appel POST '/config' (ConvertTo-Json $c -Depth 8)
+$c.pages[0].nom = 'Apres'; $c.pages[0].boutons[3] = Touche 'p1' 'page' 'Outils'; $c.pages[0].boutons[3].icone = 'emoji:🎮'; $r = Appel POST '/config' (ConvertTo-Json $c -Depth 8); Verif 'touche page et emoji' ($r.code -eq 200) $r.texte
+Verif 'copie de secours' ((([IO.File]::ReadAllText("$d\touches-secours.json")) | ConvertFrom-Json).pages[0].nom -eq 'Avant')
+function Brut([byte[]]$o) { try { $s = New-Object Net.Sockets.TcpClient '127.0.0.1', 8765; $s.ReceiveTimeout = 1500; $f = $s.GetStream(); $f.Write($o, 0, $o.Length); $b = New-Object byte[] 200; $n = $f.Read($b, 0, 200); $s.Close(); return [Text.Encoding]::ASCII.GetString($b, 0, $n).Split("`r")[0] } catch { return 'coupe' } }
+$g = New-Object Random 7; $res = @()
+$modeles = "GET /etat?k=$k HTTP/1.1`r`nHost: x`r`n`r`n", "POST /config?k=$k HTTP/1.1`r`nContent-Length: 5`r`n`r`n{`"a`":", "POST /son?k=$k&cible=pc&volume=999999999999 HTTP/1.1`r`n`r`n", "GET /icone-app/choix?k=$k&app=%FF%00%ZZ HTTP/1.1`r`n`r`n", "POST /position?k=$k&s=-1 HTTP/1.1`r`n`r`n", "GET /../serveur.ps1?k=$k HTTP/1.1`r`n`r`n"
+foreach ($t in $modeles) { $res += Brut ([Text.Encoding]::ASCII.GetBytes($t)) }
+for ($x = 0; $x -lt 120; $x++) { $o = [Text.Encoding]::ASCII.GetBytes($modeles[$x % 6]); for ($y = 0; $y -lt 6; $y++) { $o[$g.Next(4, $o.Length - 6)] = [byte]$g.Next(256) }; $res += Brut $o }
+for ($x = 0; $x -lt 8; $x++) { $s = New-Object Net.Sockets.TcpClient '127.0.0.1', 8765 }
+$w = [Diagnostics.Stopwatch]::StartNew(); $e = Appel GET '/etat'; Verif 'tient aux demandes abimees' ($e.code -eq 200 -and $w.ElapsedMilliseconds -lt 2000) "$($w.ElapsedMilliseconds) ms, reponses : $(($res | Group-Object | ForEach-Object { "$($_.Name) x$($_.Count)" }) -join ' ; ')"
+Verif 'touches intactes' (((Appel GET '/config').texte | ConvertFrom-Json).pages[0].nom -eq 'Apres')
+Arreter; [IO.File]::WriteAllBytes("$d\touches.json", (New-Object byte[] 900)); Relancer-Ici
+$n = ((Appel GET '/config').texte | ConvertFrom-Json).pages[0].nom; Verif 'touches retrouvees apres un fichier abime' ($n -eq 'Avant') $n
+Arreter; Remove-Item "$d\touches.json"; Relancer-Ici; $n = ((Appel GET '/config').texte | ConvertFrom-Json).pages[0].nom; Verif 'touches retrouvees apres un fichier efface' ($n -eq 'Avant') $n
+Arreter
 '== 6. Mise a jour depuis la version en ligne, puis version cassee'
 git fetch -q --depth 1 origin main 2>&1 | Out-Null
 $m = Join-Path $env:TEMP 'maj essai'; $depot = 'C:\depot'; New-Item $m, $depot -ItemType Directory -Force | Out-Null

@@ -28,6 +28,7 @@ button, input, select { font: inherit; color: inherit; }
 .touche.appui svg, .touche.appui span { color: #101317; }
 .touche.rate { background: #8c3a2c; }
 .touche.vide { background: #161a20; }
+  .touche .emoji { font-size: 52px; line-height: 1.2; flex: none; pointer-events: none; }
   .touche img { width: 46%; max-width: 68px; height: auto; flex: none; pointer-events: none; }
 .touche.allumee { background: #4a2a26; }
 .touche.arme { background: #a33a2a; }
@@ -245,6 +246,7 @@ section { margin-bottom: 26px; }
     return t;
   }
   function dessin(b, appli) {
+    if (/^emoji:/.test(b.icone)) { return el('div', { className: 'emoji', textContent: b.icone.slice(6) }); }
     if (b.icone !== 'app') { return icone(b.icone); }
     var i = el('img', { alt: '', src: '/icone-app/' + (appli ? 'choix?app=' + encodeURIComponent(appli) + '&' : b.id + '?') + 'k=' + cle });
     i.onerror = function () { i.replaceWith(icone('app-window')); };
@@ -389,6 +391,13 @@ section { margin-bottom: 26px; }
 
   function appuyer(t, b) {
     t.touche = b;
+    if (b.type === 'page') {
+      t.onclick = function () {
+        for (var i = 0; i < config.pages.length; i++) { if (config.pages[i].nom === b.valeur) { page = i; dessiner(); return; } }
+        message('La page « ' + b.valeur + ' » n’existe plus.', true);
+      };
+      return;
+    }
     if (b.type === 'minuteur') {
       t.onclick = function () { if (minuteurs[b.id]) { delete minuteurs[b.id]; } else { minuteurs[b.id] = { nom: b.nom, fin: Date.now() + Number(b.valeur) * 60000 }; } garder(); battre(); };
       return;
@@ -610,13 +619,14 @@ section { margin-bottom: 26px; }
     p.append(el('h2', { textContent: 'Modifier la touche' }));
     var nom = el('input', { value: b.nom, maxLength: 40, oninput: function () { b.nom = nom.value; maj(); } });
     p.append(champ('Nom', nom));
-    p.append(champ('Action', liste([['commande', 'Commande du PC'], ['app', 'Ouvrir une application'], ['site', 'Ouvrir un site'], ['raccourci', 'Raccourci clavier'], ['audio', 'Choisir une sortie audio précise'], ['texte', 'Écrire un texte'], ['minuteur', 'Minuteur'], ['suite', 'Suite d’actions']], b.type, function (v) {
+    p.append(champ('Action', liste([['commande', 'Commande du PC'], ['app', 'Ouvrir une application'], ['site', 'Ouvrir un site'], ['raccourci', 'Raccourci clavier'], ['audio', 'Choisir une sortie audio précise'], ['texte', 'Écrire un texte'], ['minuteur', 'Minuteur'], ['suite', 'Suite d’actions'], ['page', 'Aller à une page']], b.type, function (v) {
       if (v === 'audio' && !infos.sorties.length) { message('Aucune sortie audio trouvée sur ce PC.', true); panneau(); return; }
       b.type = v;
       if (v === 'commande') { b.valeur = 'lecture'; b.nom = 'Lecture'; b.icone = 'play'; }
       if (v === 'texte') { b.valeur = 'Bonjour,'; b.nom = 'Mon texte'; b.icone = 'pencil'; }
       if (v === 'minuteur') { b.valeur = '10'; b.nom = '10 minutes'; b.icone = 'timer'; }
       if (v === 'suite') { b.valeur = 'commande:vscode\npause:3000\ncommande:deezer'; b.nom = 'Ma suite'; b.icone = 'zap'; }
+      if (v === 'page') { b.valeur = config.pages[page ? 0 : config.pages.length - 1].nom; b.nom = b.valeur || 'Page'; b.icone = 'folder'; }
       if (v !== 'app' && b.icone === 'app') { b.icone = 'zap'; }
       if (v === 'app') { b.icone = 'app'; b.valeur = infos.apps.length ? infos.apps[0].id : ''; b.nom = infos.apps.length ? infos.apps[0].nom : 'Application'; }
       if (v === 'site') { b.valeur = 'https://www.youtube.com/'; b.nom = 'YouTube'; b.icone = 'globe'; }
@@ -653,6 +663,10 @@ section { margin-bottom: 26px; }
     } else if (b.type === 'minuteur') {
       var zm = el('input', { type: 'number', min: 1, max: 999, value: b.valeur, onchange: function () { var n = Math.max(1, Math.min(999, parseInt(zm.value, 10) || 10)); zm.value = n; b.valeur = String(n); maj(); } });
       p.append(champ('Durée en minutes', zm));
+    } else if (b.type === 'page') {
+      var noms = config.pages.map(function (g) { return [g.nom, g.nom]; });
+      if (!noms.some(function (x) { return x[0] === b.valeur; })) { noms.unshift([b.valeur, b.valeur + ' (supprimée)']); }
+      p.append(champ('Page à ouvrir', liste(noms, b.valeur, function (v) { b.valeur = v; b.nom = v; maj(); panneau(); })));
     } else if (b.type === 'suite') { suite(p, b);
     } else { raccourci(p, b); }
     p.append(el('div', { className: 'aide', textContent: 'Couleur' }));
@@ -660,6 +674,12 @@ section { margin-bottom: 26px; }
     p.append(el('div', { className: 'aide', textContent: 'Icône' }));
     var vraie = b.type === 'app' || (b.type === 'commande' && /^(deezer|vscode)$/.test(b.valeur));
     p.append(palette((vraie ? ['app'] : []).concat(Object.keys(ICONES)), b.icone, function (n, x) { x.append(n === 'app' ? dessin({ icone: 'app', id: b.id }, b.type === 'app' ? b.valeur : '') : icone(n)); x.setAttribute('aria-label', n); }, function (n) { b.icone = n; }));
+    var em = el('input', { value: /^emoji:/.test(b.icone) ? b.icone.slice(6) : '', placeholder: '🎮', oninput: function () {
+      var x = em.value.trim(); if (!x) { return; }
+      x = window.Intl && Intl.Segmenter ? Array.from(new Intl.Segmenter('fr', { granularity: 'grapheme' }).segment(x)).pop().segment : Array.from(x).pop();
+      em.value = x; b.icone = 'emoji:' + x; maj();
+    } });
+    p.append(champ('Ou un émoji (touche Windows + point pour les voir)', em));
     p.append(el('button', { className: 'bouton', textContent: 'Tester', onclick: function () {
       appel('POST', '/config', JSON.stringify(config)).then(function (v) { version = v; return appel('POST', '/action/' + b.id); }).then(function (x) { message(x === 'ok' ? 'Commande envoyée' : x); }, dire);
     } }), el('button', { className: 'bouton danger', textContent: 'Vider la touche', onclick: function () { l[choisi] = null; maj(); panneau(); } }));
@@ -760,7 +780,12 @@ section { margin-bottom: 26px; }
     } else { s.append(el('p', { className: 'aide', textContent: 'Aucun réseau trouvé. Connecte le PC au Wi-Fi, puis relance.' })); }
     p.append(s);
     p.append(el('section', {}, [el('h2', { textContent: 'Personnaliser' }), el('p', { className: 'aide', textContent: 'Clique sur une touche pour la changer, ou fais-la glisser pour la déplacer. L’iPad se met à jour tout seul.' })]));
-    var nom = el('input', { value: config.pages[page].nom, maxLength: 20, oninput: function () { config.pages[page].nom = nom.value; maj(); } });
+    var nom = el('input', { value: config.pages[page].nom, maxLength: 20, oninput: function () {
+      // Les touches qui mènent à cette page suivent son nouveau nom
+      var avant = config.pages[page].nom; if (!nom.value.trim()) { return; }
+      if (config.pages.filter(function (g) { return g.nom === avant; }).length === 1) { config.pages.forEach(function (g) { g.boutons.forEach(function (x) { if (x && x.type === 'page' && x.valeur === avant) { x.valeur = nom.value; } }); }); }
+      config.pages[page].nom = nom.value; maj();
+    } });
     var z = el('section', {}, [champ('Nom de cette page', nom)]);
     var choixSuit = [['', 'Non, seulement quand je la touche']], suit = config.pages[page].suit || '';
     fenetres.forEach(function (f) { choixSuit.push([f.processus, f.nom]); });

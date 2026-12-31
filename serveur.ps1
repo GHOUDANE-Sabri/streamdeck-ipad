@@ -459,7 +459,7 @@ function Lire-Suite([string]$texte) {
         $i = $ligne.IndexOf(':'); if ($i -lt 1) { throw 'Etape invalide.' }
         $t = $ligne.Substring(0, $i); $v = $ligne.Substring($i + 1).TrimEnd("`r")
         if ($t -ceq 'pause') { if ($v -notmatch '^\d{1,5}\z' -or [int]$v -gt 30000) { throw 'Pause invalide.' } }
-        elseif ($t -ceq 'suite' -or -not (Test-Action $t $v)) { throw "Etape invalide : $t." }
+        elseif ('suite', 'page', 'minuteur' -ccontains $t -or -not (Test-Action $t $v)) { throw "Etape invalide : $t." }
         $l += , @($t, $v)
     }
     if (-not $l.Count -or $l.Count -gt 20) { throw 'Une suite compte de 1 a 20 etapes.' }
@@ -562,6 +562,7 @@ function Test-Action([string]$type, [string]$valeur) {
         'raccourci' { return Test-Raccourci $valeur }
         'audio'     { return $valeur -match '^\{0\.0\.0\.\d+\}\.\{[0-9a-f-]{36}\}\z' }
         'texte'     { return $valeur.Length -gt 0 }
+        'page'      { return $valeur.Length -ge 1 -and $valeur.Length -le 20 }
         'minuteur'  { return $valeur -match '^\d{1,3}\z' -and [int]$valeur -ge 1 }
         'suite'     { try { [void](Lire-Suite $valeur); return $true } catch { return $false } }
     }
@@ -599,13 +600,24 @@ function Adopter([string]$texte) {
     $script:configTexte = $texte
     $script:version = [Guid]::NewGuid().ToString('N')
 }
-if (-not (Test-Path $fichier)) { Copy-Item (Join-Path $ici 'touches-depart.json') $fichier }
+# Le fichier est ecrit a cote, pousse jusqu'au disque, puis mis en place d'un coup : une coupure de courant ne peut pas l'abimer.
+# La version d'avant reste dans touches-secours.json.
+$secours = Join-Path $ici 'touches-secours.json'
+function Garder-Touches([string]$t) {
+    $tmp = "$fichier.tmp"; $o = $utf8.GetBytes($t)
+    $f = New-Object IO.FileStream $tmp, ([IO.FileMode]::Create)
+    try { $f.Write($o, 0, $o.Length); $f.Flush($true) } finally { $f.Dispose() }
+    if (Test-Path $fichier) { [IO.File]::Replace($tmp, $fichier, $secours) } else { [IO.File]::Move($tmp, $fichier) }
+}
+if (-not (Test-Path $fichier)) {
+    if (Test-Path $secours) { Copy-Item $secours $fichier } else { Copy-Item (Join-Path $ici 'touches-depart.json') $fichier }
+}
 try { Adopter ([IO.File]::ReadAllText($fichier, $utf8)) }
 catch {
-    Write-Host "touches.json est illisible ($($_.Exception.Message)). Il est garde sous touches-abime.json et les touches de depart sont remises."
+    Noter "touches.json est illisible ($($_.Exception.Message)). Il est garde sous touches-abime.json."
     Move-Item $fichier (Join-Path $ici 'touches-abime.json') -Force
-    Copy-Item (Join-Path $ici 'touches-depart.json') $fichier
-    Adopter ([IO.File]::ReadAllText($fichier, $utf8))
+    try { Adopter ([IO.File]::ReadAllText($secours, $utf8)); Copy-Item $secours $fichier; Noter 'Les touches viennent de la copie de secours.' }
+    catch { Copy-Item (Join-Path $ici 'touches-depart.json') $fichier; Adopter ([IO.File]::ReadAllText($fichier, $utf8)); Noter 'Les touches de depart sont remises.' }
 }
 
 # Nouveaute : ajoute une seule fois la touche de sortie audio, sur la premiere case libre
@@ -626,7 +638,7 @@ if (-not $script:config.maj) {
         $t = ConvertTo-Json -InputObject $c -Depth 8
         Adopter $t
         Copy-Item $fichier (Join-Path $ici 'touches-avant-maj.json') -Force
-        [IO.File]::WriteAllText($fichier, $t, $utf8)
+        Garder-Touches $t
     } catch { Write-Host "La touche audio n'a pas pu etre ajoutee : $($_.Exception.Message)"; Adopter $avant }
 }
 
@@ -652,7 +664,7 @@ if ([int]$script:config.maj -lt 3) {
         $t = ConvertTo-Json -InputObject $c -Depth 8
         Adopter $t
         Copy-Item $fichier (Join-Path $ici 'touches-avant-maj.json') -Force
-        [IO.File]::WriteAllText($fichier, $t, $utf8)
+        Garder-Touches $t
     } catch { Write-Host "Les nouveaux raccourcis n'ont pas pu etre ajoutes : $($_.Exception.Message)"; Adopter $avant }
 }
 
@@ -669,7 +681,7 @@ if ([int]$script:config.maj -lt 4) {
         $t = ConvertTo-Json -InputObject $c -Depth 8
         Adopter $t
         Copy-Item $fichier (Join-Path $ici 'touches-avant-maj.json') -Force
-        [IO.File]::WriteAllText($fichier, $t, $utf8)
+        Garder-Touches $t
     } catch { Noter "La page Outils n'a pas pu etre ajoutee : $($_.Exception.Message)"; Adopter $avant }
 }
 
@@ -1125,7 +1137,7 @@ function Traiter($client, [string]$premiere, [string]$corps) {
                 if ((Lire-Param $params 'oui') -eq '1') { $reste += [pscustomobject]@{ type = $genre; id = $id; nom = $nom } }
                 $c | Add-Member -NotePropertyName deezer -NotePropertyValue ([pscustomobject]@{ profil = [string]$dz.profil; favoris = @($reste) }) -Force
                 $t = ConvertTo-Json -InputObject $c -Depth 8
-                Adopter $t; [IO.File]::WriteAllText($fichier, $t, $utf8)
+                [void](Verifier-Config $t); Garder-Touches $t; Adopter $t
                 Repondre $client '200 OK' 'text/plain' 'ok'
             } catch { Repondre $client '400 Bad Request' 'text/plain' "Non enregistré : $($_.Exception.Message)" }
             return
@@ -1152,9 +1164,7 @@ function Traiter($client, [string]$premiere, [string]$corps) {
         'POST /config' {
             try {
                 [void](Verifier-Config $corps)
-                $tmp = "$fichier.tmp"
-                [IO.File]::WriteAllText($tmp, $corps, $utf8)
-                Move-Item $tmp $fichier -Force
+                Garder-Touches $corps
                 Adopter $corps
                 Repondre $client '200 OK' 'text/plain' $script:version
             } catch { Repondre $client '400 Bad Request' 'text/plain' "Non enregistré : $($_.Exception.Message)" }
