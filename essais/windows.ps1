@@ -55,7 +55,9 @@ function Devant { $p = 0; [void][T.W]::GetWindowThreadProcessId([T.W]::GetForegr
 function Lire-Bloc { foreach ($p in Get-Process notepad -ErrorAction SilentlyContinue) { $h = [T.W]::FindWindowEx($p.MainWindowHandle, [IntPtr]::Zero, 'Edit', $null); if ($h -ne [IntPtr]::Zero) { $b = New-Object Text.StringBuilder 4000; [void][T.W]::SendMessage($h, 13, [IntPtr]4000, $b); return $b.ToString() } }; return '' }
 foreach ($q in Get-Process PickerHost, WWAHost, msedge, SearchHost -ErrorAction SilentlyContinue) { "fenetre du systeme fermee : [$($q.MainWindowTitle)] $($q.ProcessName)"; Stop-Process -Id $q.Id -Force -ErrorAction SilentlyContinue }; Start-Sleep 3
 "devant avant : $(Devant)"
-$r = Appel POST '/action/e2'; Start-Sleep 7; Verif 'l''appli ouverte passe devant' ((Devant) -eq 'notepad') (Devant)
+$chrono = [Diagnostics.Stopwatch]::StartNew(); $r = Appel POST '/action/e2'; $vu = ''; $suivi = @()
+while ($chrono.Elapsed.TotalSeconds -lt 14) { $x = "$(Devant) / $((@(((Appel GET '/fenetres').texte | ConvertFrom-Json).fenetres) | ForEach-Object processus) -join ',')"; if ($x -ne $vu) { $vu = $x; $suivi += "$([int]$chrono.ElapsedMilliseconds) ms $x" }; Start-Sleep -Milliseconds 200 }
+"devant suivi : $($suivi -join ' | ')"; Verif 'l''appli ouverte passe devant' ((Devant) -eq 'notepad') (Devant)
 $t = Lire-Bloc; Verif 'suite : bloc-notes puis texte' ($t -match 'Bonjour : suite' -and $t -match 'fin') "[$t]"
 $r = Appel POST '/action/e1'; Start-Sleep 2; $t = Lire-Bloc; Verif 'texte accentue' ($t.Contains('Été à 5 € 😀') -and $t.Contains('ligne 2')) "[$t]"
 $f = @(((Appel GET '/fenetres').texte | ConvertFrom-Json).fenetres); $np = @($f | Where-Object { $_.processus -eq 'notepad' })[0]
