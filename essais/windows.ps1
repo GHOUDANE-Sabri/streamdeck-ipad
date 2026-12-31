@@ -92,6 +92,11 @@ $p = Get-Process -Id (Serveurs)[0].ProcessId; $c0 = $p.TotalProcessorTime.TotalS
 $t = @(); while ($w.Elapsed.TotalSeconds -lt 15) { $x = [Diagnostics.Stopwatch]::StartNew(); $null = Appel GET '/etat'; $t += $x.ElapsedMilliseconds; Start-Sleep -Milliseconds 900 }
 $p.Refresh(); $cpu = 100 * ($p.TotalProcessorTime.TotalSeconds - $c0) / $w.Elapsed.TotalSeconds / [Environment]::ProcessorCount
 Verif 'leger' ($cpu -lt 8) ("processeur {0:n1} % de {1} coeurs, memoire {2:n0} Mo, reponse mediane {3} ms" -f $cpu, [Environment]::ProcessorCount, ($p.WorkingSet64 / 1MB), ($t | Sort-Object)[[int]($t.Count / 2)])
+# Usage prolonge : autant de demandes que l'iPad en une heure, la memoire ne doit pas gonfler
+function Memoire { $p.Refresh(); [int]($p.PrivateMemorySize64 / 1MB) }
+$m = @(Memoire); $w.Restart()
+foreach ($tour in 1..3) { for ($x = 0; $x -lt 1200; $x++) { $null = Appel GET '/etat'; if ($x % 6 -eq 0) { $null = Appel GET '/son'; $null = Appel GET '/fenetres' } }; $m += Memoire }
+Verif 'memoire stable' ($m[3] - $m[1] -lt 40) "Mo : $($m -join ', ') en $([int]$w.Elapsed.TotalSeconds) s, poignees $($p.HandleCount)"
 '== 5. Lancement cache, comme au demarrage de Windows'
 Arreter; Verif 'arrete' ((Serveurs).Count -eq 0)
 $lnk = Join-Path ([Environment]::GetFolderPath('Startup')) 'Stream Deck iPad.lnk'; Verif 'raccourci cree' (Test-Path $lnk)
