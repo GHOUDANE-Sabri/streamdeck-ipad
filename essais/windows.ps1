@@ -54,7 +54,7 @@ Add-Type -Namespace T -Name R -MemberDefinition '[DllImport("user32.dll")] publi
 Add-Type -Namespace T -Name W -MemberDefinition '[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern int GetWindowThreadProcessId(IntPtr h, out int p); [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr a, IntPtr b, string c, string t); [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, System.Text.StringBuilder t);'
 function Devant { $p = 0; [void][T.W]::GetWindowThreadProcessId([T.W]::GetForegroundWindow(), [ref]$p); (Get-Process -Id $p).ProcessName }
 # Windows 11 ouvre de lui-meme un terminal WSL sur le PC d'essai
-function Calmer { $z = @(Get-Process WindowsTerminal, wsl -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -eq 'wsl' -or $_.MainWindowTitle -like '*wsl*' }); if ($z) { $z | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 1; if ($np) { $null = Appel POST "/fenetre?id=$($np.id)"; Start-Sleep 1 } } }
+function Calmer { $z = @(Get-Process WindowsTerminal, wsl, OneDrive -ErrorAction SilentlyContinue | Where-Object { 'wsl', 'OneDrive' -contains $_.ProcessName -or $_.MainWindowTitle -like '*wsl*' }); if ($z) { $z | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 1; if ($np) { $null = Appel POST "/fenetre?id=$($np.id)"; Start-Sleep 1 } } }
 function Lire-Bloc { foreach ($p in Get-Process notepad -ErrorAction SilentlyContinue) { $h = [T.W]::FindWindowEx($p.MainWindowHandle, [IntPtr]::Zero, 'Edit', $null); if ($h -ne [IntPtr]::Zero) { $b = New-Object Text.StringBuilder 4000; [void][T.W]::SendMessage($h, 13, [IntPtr]4000, $b); return $b.ToString() }
     # Le Bloc-notes du Store n'a pas de champ Edit : on passe par l'accessibilite
     try { $e = [Windows.Automation.AutomationElement]::FromHandle($p.MainWindowHandle).FindFirst('Descendants', (New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Document))); if ($e) { return $e.GetCurrentPattern([Windows.Automation.TextPattern]::Pattern).DocumentRange.GetText(4000) } } catch { "lecture : $_" } }; return '' }
@@ -63,10 +63,10 @@ foreach ($q in Get-Process PickerHost, WWAHost -ErrorAction SilentlyContinue) { 
 # Le navigateur et le Bloc-notes du PC d'essai s'ouvrent tres lentement la premiere fois : on les laisse faire avant de commencer
 for ($x = 0; $x -lt 45; $x++) { $nav = @(Get-Process msedge, firefox, chrome -ErrorAction SilentlyContinue | Where-Object MainWindowTitle); if ($nav) { break }; Start-Sleep 1 }
 "navigateur : $($nav.ProcessName) apres $x s"; Start-Process notepad.exe; for ($x = 0; $x -lt 40; $x++) { Start-Sleep 1; if (@(Get-Process notepad -ErrorAction SilentlyContinue | Where-Object MainWindowTitle)) { break } }
-"bloc-notes apres $x s"; Start-Sleep 3; Get-Process msedge, firefox, chrome, notepad, wsl -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+"bloc-notes apres $x s"; Start-Sleep 3; Get-Process msedge, firefox, chrome, notepad, wsl, OneDrive, OneDriveSetup -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 $calme = 0; $av = ''; for ($x = 0; $x -lt 40 -and $calme -lt 8; $x++) { Start-Sleep 1; $n = Devant; if ($n -eq $av) { $calme++ } else { $calme = 0; $av = $n } }
 "devant avant : $(Devant)"
-$chrono = [Diagnostics.Stopwatch]::StartNew(); $r = Appel POST '/action/e2'; $vu = ''; $suivi = @()
+Calmer; $chrono = [Diagnostics.Stopwatch]::StartNew(); $r = Appel POST '/action/e2'; $vu = ''; $suivi = @()
 while ($chrono.Elapsed.TotalSeconds -lt 14) { $x = "$(Devant) / $((@(((Appel GET '/fenetres').texte | ConvertFrom-Json).fenetres) | ForEach-Object processus) -join ',')"; if ($x -ne $vu) { $vu = $x; $suivi += "$([int]$chrono.ElapsedMilliseconds) ms $x" }; Start-Sleep -Milliseconds 200 }
 "devant suivi : $($suivi -join ' | ')"; Verif 'l''appli ouverte passe devant' ((Devant) -eq 'notepad') (Devant)
 $t = Attendre-Bloc 'fin'; Verif 'suite : bloc-notes puis texte' ($t -match 'Bonjour : suite' -and $t -match 'fin') "[$t]"
