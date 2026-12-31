@@ -60,9 +60,9 @@ $r = Appel POST '/action/e1'; Start-Sleep 2; $t = Lire-Bloc; Verif 'texte accent
 $f = @(((Appel GET '/fenetres').texte | ConvertFrom-Json).fenetres); $np = @($f | Where-Object { $_.processus -eq 'notepad' })[0]
 Verif 'fenetres ouvertes' ($np -and $np.devant -and $np.nom) (($f | ForEach-Object { "$($_.nom) [$($_.processus)] titre=$($_.titre)" }) -join ' ; ')
 Verif 'appli devant' (((Appel GET '/etat').texte | ConvertFrom-Json).devant -eq 'notepad') ((Appel GET '/etat').texte | ConvertFrom-Json).devant
-Add-Type -Namespace T -Name R -MemberDefinition '[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n);'
-$h = (Get-Process notepad)[0].MainWindowHandle; [void][T.R]::ShowWindow($h, 6); Start-Sleep 1; "fenetre reduite, devant : $(Devant)"
-$r = Appel POST "/fenetre?id=$($np.id)"; Start-Sleep 1; Verif 'fenetre reduite remise devant' ((Devant) -eq 'notepad') "$($r.code) $(Devant)"
+Add-Type -Namespace T -Name R -MemberDefinition '[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n); [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);'
+$h = [IntPtr][long]$np.id; [void][T.R]::ShowWindow($h, 6); $aut = @($f | Where-Object { $_.processus -ne 'notepad' })[0]; $r = Appel POST "/fenetre?id=$($aut.id)"; Start-Sleep 1; Verif 'autre fenetre mise devant, bloc-notes reduit' ([T.R]::IsIconic($h) -and (Devant) -ne 'notepad') "$($r.code) $(Devant)"
+$r = Appel POST "/fenetre?id=$($np.id)"; Start-Sleep 1; Verif 'fenetre reduite remise devant' ((Devant) -eq 'notepad' -and -not [T.R]::IsIconic($h)) "$($r.code) $(Devant)"
 $r = Appel POST '/fenetre?id=1'; Verif 'fenetre fermee refusee' ($r.code -eq 500) $r.code
 $r = Appel POST '/copier' "Été 😀`nligne 2"; $t = Get-Clipboard -Raw; Verif 'texte copie sur le PC' ($r.code -eq 200 -and $t -eq "Été 😀`r`nligne 2") "$($r.code) [$t]"
 $c.pages[0] | Add-Member suit 'notepad' -Force; $r = Appel POST '/config' (ConvertTo-Json $c -Depth 8); Verif 'page liee a une appli' ($r.code -eq 200) $r.texte
