@@ -53,6 +53,7 @@ Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 Add-Type -Namespace T -Name W -MemberDefinition '[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern int GetWindowThreadProcessId(IntPtr h, out int p); [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr a, IntPtr b, string c, string t); [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, System.Text.StringBuilder t);'
 function Devant { $p = 0; [void][T.W]::GetWindowThreadProcessId([T.W]::GetForegroundWindow(), [ref]$p); (Get-Process -Id $p).ProcessName }
 function Lire-Bloc { foreach ($p in Get-Process notepad -ErrorAction SilentlyContinue) { $h = [T.W]::FindWindowEx($p.MainWindowHandle, [IntPtr]::Zero, 'Edit', $null); if ($h -ne [IntPtr]::Zero) { $b = New-Object Text.StringBuilder 4000; [void][T.W]::SendMessage($h, 13, [IntPtr]4000, $b); return $b.ToString() } }; return '' }
+foreach ($q in Get-Process PickerHost -ErrorAction SilentlyContinue) { "fenetre du systeme fermee : [$($q.MainWindowTitle)] $((Get-CimInstance Win32_Process -Filter "ProcessId=$($q.Id)").CommandLine)"; Stop-Process -Id $q.Id -Force }; Start-Sleep 1
 "devant avant : $(Devant)"
 $r = Appel POST '/action/e2'; Start-Sleep 7; Verif 'l''appli ouverte passe devant' ((Devant) -eq 'notepad') (Devant)
 $t = Lire-Bloc; Verif 'suite : bloc-notes puis texte' ($t -match 'Bonjour : suite' -and $t -match 'fin') "[$t]"
