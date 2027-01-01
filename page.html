@@ -262,8 +262,8 @@ section { padding-bottom: 16px; margin-bottom: 18px; border-bottom: 1px solid va
   }
   function message(t, erreur) {
     // Un message long ne tient pas en haut : il s'affiche en bandeau
-    var long = !edition && t.length > 42, a = $('annonce'); if (a) { a.remove(); }
-    $('etat').textContent = long ? '' : t;
+    var z = $('etat'), long, a = $('annonce'); if (a) { a.remove(); }
+    z.textContent = t; long = !edition && z.scrollWidth > z.clientWidth; if (long) { z.textContent = ''; }
     $('etat').style.color = erreur ? (edition ? '#ff8a7c' : '#8c1a0a') : 'var(--ivoire)';
     clearTimeout(message.t); clearTimeout(message.a);
     if (long) { a = el('button', { id: 'annonce', textContent: t, onclick: function () { a.remove(); } }); document.body.append(a); message.a = setTimeout(function () { a.remove(); }, 9000); }
