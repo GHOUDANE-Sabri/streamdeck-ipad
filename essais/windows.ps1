@@ -81,6 +81,39 @@ foreach ($g in 'g1', 'g2', 'g3') { $w = New-Object Net.WebClient; $null = $w.Upl
 Verif 'touches lues par un jeu' ($jeu.Vu -match '90/44/' -and $jeu.Vu -match '38/328/' -and $jeu.Vu -match '124/100/') $jeu.Vu
 $jeu.Close(); Calmer; if ($np) { $null = Appel POST "/fenetre?id=$($np.id)"; Start-Sleep 1 }
 $r = Appel POST '/action/jeu11'; Verif 'Steam absent annonce clairement' ($r.code -eq 500 -and $r.texte -match 'Steam est introuvable') $r.texte
+# Reglages de la derniere minute, relus par l'API officielle de Windows dans un autre programme
+function Lire-Captures { powershell.exe -NoProfile -Command 'try { [void][Windows.Media.Capture.AppCaptureManager, Windows.Media.Capture, ContentType = WindowsRuntime]; $s = [Windows.Media.Capture.AppCaptureManager]::GetCurrentSettings(); \"$($s.IsAppCaptureEnabled) $($s.IsHistoricalCaptureEnabled) $($s.HistoricalBufferLength) $($s.HistoricalBufferLengthUnit)\" } catch { \"ERREUR $_\" }' }
+$av = Lire-Captures; $r = Appel POST '/action/jeu1'; $ap = Lire-Captures
+Verif 'derniere minute activee a la premiere pression' ($r.code -eq 200 -and $r.texte -match 'Relance ton jeu') "$($r.code) $($r.texte)"
+Verif 'Windows a compris : 60 secondes' ($ap -eq 'True True 60 Seconds') "avant [$av] apres [$ap]"
+$x = ((Appel GET '/etat').texte | ConvertFrom-Json).clip.n; $r = Appel POST '/action/jeu1'; Verif 'seconde pression demande la video' ($r.texte -match 'demand') $r.texte
+# Une fausse video prouve que le bon dossier est surveille
+$cv = Join-Path ([Environment]::GetFolderPath('MyVideos')) 'Captures'; New-Item $cv -ItemType Directory -Force | Out-Null; Set-Content "$cv\essai.mp4" 'x'; Start-Sleep 3
+$q = ((Appel GET '/etat').texte | ConvertFrom-Json).clip; Verif 'video trouvee et annoncee' ($q.n -eq $x + 1 -and $q.ok) $q.texte; Remove-Item "$cv\essai.mp4"
+# Faux lanceurs, avec les memes fichiers et les memes liens que les vrais
+$vs = 'C:\Faux Steam'; $v2 = 'C:\Jeux é'; New-Item "$vs\steamapps", "$v2\steamapps", "$vs\appcache\librarycache\620\ab12" -ItemType Directory -Force | Out-Null
+$u8 = New-Object Text.UTF8Encoding $false
+[IO.File]::WriteAllText("$vs\steamapps\libraryfolders.vdf", "`"libraryfolders`"`n{`n`t`"0`"`n`t{`n`t`t`"path`"`t`t`"C:\\Faux Steam`"`n`t}`n`t`"1`"`n`t{`n`t`t`"path`"`t`t`"C:\\Jeux é`"`n`t}`n}", $u8)
+function Acf($d, $id, $nom, $etat) { [IO.File]::WriteAllText("$d\steamapps\appmanifest_$id.acf", "`"AppState`"`n{`n`t`"appid`"`t`t`"$id`"`n`t`"name`"`t`t`"$nom`"`n`t`"StateFlags`"`t`t`"$etat`"`n}", $u8) }
+Acf $vs 620 'Jeu Été \"2\"' 4; Acf $v2 730 'Autre disque' 6; Acf $vs 999 'En cours' 1026; Acf $vs 228980 'Steamworks Common Redistributables' 4
+Copy-Item icone.png "$vs\appcache\librarycache\620\ab12\library_600x900.jpg"
+New-Item HKCU:\Software\Valve\Steam -Force | Out-Null; Set-ItemProperty HKCU:\Software\Valve\Steam SteamPath 'c:/faux steam'
+$ep = Join-Path $env:ProgramData 'Epic\EpicGamesLauncher\Data\Manifests'; New-Item $ep, 'C:\epic jeu' -ItemType Directory -Force | Out-Null; Copy-Item C:\Windows\System32\notepad.exe 'C:\epic jeu\jeu.exe'
+function Item($f, $h) { [IO.File]::WriteAllText("$ep\$f.item", (ConvertTo-Json $h), $u8) }
+Item a @{ AppName = 'Tuile'; DisplayName = 'Royaume'; CatalogNamespace = 'ns'; CatalogItemId = 'it'; InstallLocation = 'C:\epic jeu'; LaunchExecutable = 'jeu.exe'; AppCategories = @('public', 'games'); MainGameAppName = 'Tuile'; bIsIncompleteInstall = $false }
+Item b @{ AppName = 'UE'; DisplayName = 'Moteur'; InstallLocation = 'C:\epic jeu'; LaunchExecutable = 'jeu.exe'; AppCategories = @('public', 'engines') }
+Item c @{ AppName = 'DLC'; DisplayName = 'Extension'; InstallLocation = 'C:\epic jeu'; LaunchExecutable = 'jeu.exe'; AppCategories = @('public', 'games'); MainGameAppName = 'Tuile' }
+# Une vraie appli du Store joue le jeu Xbox
+$ax = @($i.apps | Where-Object { $_.id -match '^Microsoft\.[A-Za-z.]+_\w+!' })[0]; if ($ax) { New-Item 'C:\XboxGames\Jeu\Content' -ItemType Directory -Force | Out-Null; [IO.File]::WriteAllText('C:\XboxGames\Jeu\Content\MicrosoftGame.config', "<?xml version=`"1.0`"?><Game configVersion=`"1`"><Identity Name=`"$($ax.id.Split('_')[0])`" Publisher=`"CN=x`" Version=`"1.0.0.0`"/></Game>") }
+foreach ($x in 'steam', 'com.epicgames.launcher') { $c = "HKCU:\Software\Classes\$x"; New-Item "$c\shell\open\command" -Force | Out-Null; Set-ItemProperty $c 'URL Protocol' ''; Set-Item "$c\shell\open\command" "powershell.exe -NoProfile -WindowStyle Hidden -Command `"Set-Content C:\lien-$x.txt '%1'`"" }
+Start-Sleep 21; $w = [Diagnostics.Stopwatch]::StartNew(); $r = Appel GET '/jeux'; $j = $r.texte | ConvertFrom-Json
+Verif 'jeux trouves, outils et extensions ecartes' ((@($j.jeux | Where-Object lanceur -ne 'xbox' | ForEach-Object id) -join ',') -eq 'steam:730,steam:620,epic:Tuile' -and $j.jeux[1].nom -ceq 'Jeu Été "2"') "$($w.ElapsedMilliseconds) ms $($r.texte)"
+if ($ax) { Verif 'jeu Xbox trouve' (@($j.jeux | Where-Object lanceur -eq 'xbox').Count -eq 1) $ax.id }
+$a = Appel GET '/image-jeu?id=steam:620'; $b = Appel GET '/image-jeu?id=epic:Tuile'; Verif 'affiche Steam et icone Epic' ($a.code -eq 200 -and $b.code -eq 200 -and $b.octets[1] -eq 0x50 -and $b.octets.Count -gt 1000) "$($a.octets.Count) $($b.octets.Count) $($b.texte.Length)"
+$a = Appel POST '/jeu?id=steam:620'; $b = Appel POST '/jeu?id=epic:Tuile'; $c = Appel POST '/jeu?id=steam:1'; for ($x = 0; $x -lt 20 -and -not ((Test-Path C:\lien-steam.txt) -and (Test-Path C:\lien-com.epicgames.launcher.txt)); $x++) { Start-Sleep 1 }
+$l1 = "$(Get-Content C:\lien-steam.txt -ErrorAction SilentlyContinue)".TrimEnd('/'); $l2 = "$(Get-Content C:\lien-com.epicgames.launcher.txt -ErrorAction SilentlyContinue)"
+Verif 'jeux lances par leur lanceur' ($l1 -eq 'steam://rungameid/620' -and $l2 -eq 'com.epicgames.launcher://apps/ns%3Ait%3ATuile?action=launch&silent=true' -and $c.code -eq 400) "$l1 | $l2 | $($a.code) $($b.code) $($c.code)"
+if ($np) { $null = Appel POST "/fenetre?id=$($np.id)"; Start-Sleep 1 }
 $f = @(((Appel GET '/fenetres').texte | ConvertFrom-Json).fenetres); $np = @($f | Where-Object { $_.processus -eq 'notepad' })[0]
 Verif 'fenetres ouvertes' ($np -and $np.devant -and $np.nom) (($f | ForEach-Object { "$($_.nom) [$($_.processus)] titre=$($_.titre)" }) -join ' ; ')
 Verif 'appli devant' (((Appel GET '/etat').texte | ConvertFrom-Json).devant -eq 'notepad') ((Appel GET '/etat').texte | ConvertFrom-Json).devant
@@ -176,7 +209,7 @@ Start-Process cmd.exe -ArgumentList '/c Lancer.cmd' -WorkingDirectory $m -Window
 function Numero { try { ((Appel GET '/etat').texte | ConvertFrom-Json).numero } catch { 0 } }
 $n = 0; for ($x = 0; $x -lt 40 -and $n -ne 98; $x++) { Start-Sleep 1; if (Test-Path "$m\cle.txt") { $k = [IO.File]::ReadAllText("$m\cle.txt").Trim(); $n = Numero } }
 Verif "version $ancien vers la nouvelle" ($n -eq 98) "en $x s"
-$c = (Appel GET '/config').texte | ConvertFrom-Json; Verif 'touches gardees et pages ajoutees' ($c.pages[0].boutons[0].nom -eq 'Ma touche été' -and $c.pages[-1].nom -eq 'Jeux' -and @($c.pages | Where-Object nom -eq 'Outils').Count -eq 1) (($c.pages | ForEach-Object nom) -join ', ')
+$c = (Appel GET '/config').texte | ConvertFrom-Json; Verif 'touches gardees et pages ajoutees' ($c.pages[0].boutons[0].nom -eq 'Ma touche été' -and $c.pages[-1].nom -eq 'Jeux' -and $c.pages[-1].boutons[0].valeur -eq 'minute' -and $c.maj -eq 6 -and @($c.pages | Where-Object nom -eq 'Outils').Count -eq 1) (($c.pages | ForEach-Object nom) -join ', ')
 Verif 'lancement avec Windows active' (Test-Path $lnk)
 $x = [IO.File]::ReadAllText("$depot\serveur.ps1"); [IO.File]::WriteAllText("$depot\serveur.ps1", $x.Replace("`$ErrorActionPreference = 'Stop'", "throw 'panne'"), (New-Object Text.UTF8Encoding $true)); & $py publier.py $depot 99
 for ($x = 0; $x -lt 30 -and -not (Test-Path "$m\maj-refusee"); $x++) { Start-Sleep 1 }; Start-Sleep 8

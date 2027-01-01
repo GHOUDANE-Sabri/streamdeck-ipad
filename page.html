@@ -152,6 +152,23 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px;
 .ipad .touche.vide { background: rgba(110, 45, 5, .14); }
 .ipad .ligne .etoile.oui { color: #a3260f; }
 
+#jeux { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+#lanceurs { display: flex; gap: 6px; flex: none; }
+#lanceurs button { height: 46px; padding: 0 18px; border: 0; border-radius: 6px; background: var(--haut); font-weight: 500; touch-action: manipulation; }
+#lanceurs .active { background: var(--ivoire); color: var(--encre); font-weight: 700; }
+#lanceurs .fermer { margin-left: auto; }
+#affiches { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; display: grid; gap: 16px 12px; align-content: start; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); padding-bottom: 12px; }
+#affiches .vide-liste { grid-column: 1 / -1; margin: 0; color: var(--ivoire); font-size: 18px; }
+.jeu { min-width: 0; padding: 0; border: 0; background: none; text-align: left; touch-action: manipulation; }
+.jeu:active { opacity: .7; }
+.jeu span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-top: 6px; line-height: 1.2; font-weight: 700; }
+.affiche { position: relative; width: 100%; padding-top: 150%; border-radius: 7px; overflow: hidden; background: #2f160c; color: #fff0cf; }
+.affiche b { position: absolute; left: 12px; right: 12px; top: 14px; font-size: 20px; line-height: 1.15; overflow-wrap: anywhere; }
+.affiche img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
+.affiche.pleine img { opacity: 1; }
+.affiche.pleine b, .affiche.petite b { display: none; }
+.affiche.petite img { opacity: 1; object-fit: contain; padding: 18%; }
+#annonce { position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); z-index: 4; width: min(620px, 92vw); padding: 16px 20px; border: 0; border-radius: 9px; background: #2b1207; color: #fff0cf; font-size: 18px; line-height: 1.35; text-align: left; }
 #panneau { display: none; width: 360px; overflow-y: auto; padding: 18px 20px; background: var(--plan); }
 .vuepc #mesures { display: none; }
 .edition #panneau { display: block; }
@@ -202,6 +219,7 @@ section { padding-bottom: 16px; margin-bottom: 18px; border-bottom: 1px solid va
         <div id="liste"></div>
       </div>
     </div>
+    <div id="jeux" hidden><div id="lanceurs"></div><div id="affiches"></div></div>
     <div id="pc" hidden></div>
     <div id="pages"></div>
   </main>
@@ -219,7 +237,7 @@ section { padding-bottom: 16px; margin-bottom: 18px; border-bottom: 1px solid va
   var FRANCHES = { '#8fa3bd': '#cbc6b9', '#5ec4b3': '#3fb394', '#6fa8ff': '#5f97f2', '#b493f5': '#a98cea', '#f08fb8': '#ee85ad', '#f07a6a': '#ee6b50', '#f0a860': '#f2a93b', '#a5cf6b': '#9fc64a', '#a5d06a': '#9fc64a' };
   function franche(c) { return FRANCHES[c] || c; }
   var COULEURS = ['#8fa3bd', '#5ec4b3', '#6fa8ff', '#b493f5', '#f08fb8', '#f07a6a', '#f0a860', '#a5cf6b'];
-  var COMMANDES = [['deezer', 'Ouvrir Deezer', 'music'], ['steam', 'Ouvrir Steam', 'app'], ['discord', 'Ouvrir Discord', 'app'], ['epic', 'Ouvrir Epic Games', 'app'], ['xbox', 'Ouvrir Xbox', 'app'], ['vscode', 'Ouvrir VS Code', 'code-xml'], ['lecture', 'Lecture / pause', 'play'],
+  var COMMANDES = [['deezer', 'Ouvrir Deezer', 'music'], ['steam', 'Ouvrir Steam', 'app'], ['discord', 'Ouvrir Discord', 'app'], ['epic', 'Ouvrir Epic Games', 'app'], ['xbox', 'Ouvrir Xbox', 'app'], ['minute', 'Garder la dernière minute en vidéo', 'history'], ['vscode', 'Ouvrir VS Code', 'code-xml'], ['lecture', 'Lecture / pause', 'play'],
     ['precedent', 'Titre précédent', 'skip-back'], ['suivant', 'Titre suivant', 'skip-forward'], ['muet', 'Couper le son', 'volume-x'],
     ['son-moins', 'Baisser le son', 'volume-1'], ['son-plus', 'Monter le son', 'volume-2'], ['audio-suivant', 'Sortie audio suivante', 'headphones'], ['explorateur', 'Mes fichiers', 'folder'],
     ['bureau', 'Afficher le bureau', 'monitor'], ['capture', 'Capture d’écran', 'camera'], ['taches', 'Gestionnaire des tâches', 'activity'],
@@ -243,9 +261,12 @@ section { padding-bottom: 16px; margin-bottom: 18px; border-bottom: 1px solid va
     return g.firstChild;
   }
   function message(t, erreur) {
-    $('etat').textContent = t;
-    $('etat').style.color = erreur ? '#ff8a7c' : '#f3f0e8';
-    clearTimeout(message.t);
+    // Un message long ne tient pas en haut : il s'affiche en bandeau
+    var long = !edition && t.length > 42, a = $('annonce'); if (a) { a.remove(); }
+    $('etat').textContent = long ? '' : t;
+    $('etat').style.color = erreur ? (edition ? '#ff8a7c' : '#8c1a0a') : 'var(--ivoire)';
+    clearTimeout(message.t); clearTimeout(message.a);
+    if (long) { a = el('button', { id: 'annonce', textContent: t, onclick: function () { a.remove(); } }); document.body.append(a); message.a = setTimeout(function () { a.remove(); }, 9000); }
     message.t = setTimeout(function () { $('etat').textContent = ''; }, 4000);
   }
   function appel(methode, chemin, corps) {
@@ -271,7 +292,7 @@ section { padding-bottom: 16px; margin-bottom: 18px; border-bottom: 1px solid va
     if (!edition) { p.append(el('button', { textContent: 'PC', className: 'debut' + (vuePc ? ' active' : ''), onclick: function () { voirMusique(false); voirPc(true); dessiner(); } })); }
     {
       config.pages.forEach(function (pg, n) {
-        p.append(el('button', { textContent: pg.nom, className: n === page && !musique && !vuePc ? 'active' : '', onclick: function () { page = n; voirMusique(false); voirPc(false); choisi = -1; dessiner(); panneau(); } }));
+        p.append(el('button', { textContent: pg.nom, className: n === page && !musique && !vuePc && !jeux ? 'active' : '', onclick: function () { page = n; voirMusique(false); voirPc(false); choisi = -1; dessiner(); panneau(); } }));
       });
     }
     if (!edition) { var fx = el('div', { className: 'fixe' }); p.append(fx); fx.append(el('button', { textContent: 'Musique', className: musique ? 'active' : '', onclick: function () { voirPc(false); voirMusique(true); dessiner(); } })); }
@@ -371,7 +392,35 @@ section { padding-bottom: 16px; margin-bottom: 18px; border-bottom: 1px solid va
   function debit(o) { return o >= 1e6 ? (o / 1e6).toFixed(1).replace('.', ',') + ' Mo/s' : Math.round((o || 0) / 1000) + ' ko/s'; }
   function duree(m) { var j = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60); return (j ? j + ' j ' : '') + (h || j ? h + ' h ' : '') + m % 60 + ' min'; }
   function noterMesures() { Object.keys(courbes).forEach(function (n) { courbes[n].push(typeof etatPc[n] === 'number' ? etatPc[n] : null); if (courbes[n].length > 120) { courbes[n].shift(); } }); }
+  /* ---------- Jeux installés, montrés quand un lanceur s'ouvre ---------- */
+  var jeux = '', jeuxLus = null, jeuxSeuls = false, avantJeux = null;
+  var LANCEURS = { steam: 'Steam', epic: 'Epic Games', xbox: 'Xbox' }, PROGRAMMES = { steam: 'steam', steamwebhelper: 'steam', epicgameslauncher: 'epic', xboxpcapp: 'xbox' };
+  function fermerJeux() { jeux = ''; $('jeux').hidden = true; }
+  function voirJeux(l, seul) {
+    if (!jeux) { avantJeux = { pc: vuePc, musique: musique }; jeuxSeuls = !!seul; }
+    voirMusique(false); voirPc(false); jeux = l; $('grille').hidden = true; $('jeux').hidden = false;
+    dessiner(); montrerJeux();
+    appel('GET', '/jeux').then(function (x) { if (x !== voirJeux.x) { voirJeux.x = x; jeuxLus = JSON.parse(x); if (jeux) { montrerJeux(); } } }).catch(dire);
+  }
+  function quitterJeux() { var a = avantJeux || {}; fermerJeux(); voirPc(false); voirMusique(!!a.musique); if (a.pc) { voirPc(true); } dessiner(); }
+  function montrerJeux() {
+    var h = $('lanceurs'), z = $('affiches'); h.textContent = ''; z.textContent = ''; z.scrollTop = 0;
+    [['tous', 'Tous']].concat(Object.keys(LANCEURS).map(function (k) { return [k, LANCEURS[k]]; })).forEach(function (o) {
+      h.append(el('button', { textContent: o[1], className: jeux === o[0] ? 'active' : '', onclick: function () { jeux = o[0]; montrerJeux(); } }));
+    });
+    h.append(el('button', { className: 'fermer', textContent: 'Fermer', onclick: quitterJeux }));
+    if (!jeuxLus) { z.append(el('p', { className: 'vide-liste', textContent: 'Lecture des jeux du PC…' })); return; }
+    var l = jeuxLus.jeux.filter(function (j) { return jeux === 'tous' || j.lanceur === jeux; });
+    if (!l.length) { z.append(el('p', { className: 'vide-liste', textContent: jeux !== 'tous' && !jeuxLus.presents[jeux] ? LANCEURS[jeux] + ' n’est pas installé sur ce PC.' : 'Aucun jeu installé trouvé ici.' })); }
+    l.forEach(function (j) {
+      var i = el('img', { alt: '', loading: 'lazy' }), c = el('div', { className: 'affiche' }, [el('b', { textContent: j.nom }), i]);
+      i.onload = function () { c.classList.add(i.naturalWidth > i.naturalHeight * .9 ? 'petite' : 'pleine'); }; i.onerror = function () { i.remove(); };
+      i.src = '/image-jeu?id=' + encodeURIComponent(j.id) + '&k=' + cle;
+      z.append(el('button', { className: 'jeu', onclick: function () { message('Lancement de ' + j.nom); appel('POST', '/jeu?id=' + encodeURIComponent(j.id)).catch(dire); } }, [c, el('span', { textContent: j.nom })]));
+    });
+  }
   function voirPc(oui) {
+    fermerJeux();
     document.body.classList.toggle('vuepc', oui); vuePc = oui; $('pc').hidden = !oui; $('grille').hidden = oui || musique;
     if (oui) { if (!$('pc').firstChild) { batirPc(); } $('lecteur').prepend($('encours')); afficherMedia(); raccourcisMusique(); majPc(); lireSon(); lireFenetres(); }
   }
@@ -471,6 +520,7 @@ section { padding-bottom: 16px; margin-bottom: 18px; border-bottom: 1px solid va
     }
     var attente = null, tenu = false, repete = b.type === 'commande' && /^son-/.test(b.valeur);
     function envoyer() {
+      var liste = b.type === 'commande' && LANCEURS[b.valeur]; if (liste) { setTimeout(function () { voirJeux(b.valeur); }, 300); }
       return appel('POST', '/action/' + b.id).then(function (x) { if (x !== 'ok') { message(x); } if (b.valeur === 'micro' || b.valeur === 'muet') { setTimeout(rafraichir, 150); } }).catch(function (e) {
         tenu = false; dire(e); t.classList.add('rate'); setTimeout(function () { t.classList.remove('rate'); }, 500);
       });
@@ -490,6 +540,7 @@ section { padding-bottom: 16px; margin-bottom: 18px; border-bottom: 1px solid va
   /* ---------- Musique ---------- */
   var clic = null, musique = false, media = null, mediaLu = 0, attendu = null, onglet = 'miennes', demande = 0, bibli = false;
   function voirMusique(oui) {
+    fermerJeux();
     musique = oui; $('musique').hidden = !oui; $('grille').hidden = oui || vuePc;
     if (oui) { $('musique').prepend($('encours')); afficherMedia(); if (!bibli) { bibli = true; choisirOnglet('miennes'); } }
   }
@@ -930,6 +981,9 @@ section { padding-bottom: 16px; margin-bottom: 18px; border-bottom: 1px solid va
   function suivreAppli(n) {
     if (edition || !config || !n || n === devant) { return; }
     var premier = devant === null; devant = n; if (premier || musique || $('repos') || Date.now() - dernierGeste < 3000) { return; }
+    // Un lanceur ouvert sur le PC montre ses jeux ; la vue d'avant revient quand il n'est plus devant
+    var l = PROGRAMMES[n.toLowerCase()]; if (l) { if (jeux !== l) { voirJeux(l, true); } return; }
+    if (jeux) { if (!jeuxSeuls) { return; } quitterJeux(); }
     for (var i = 0; i < config.pages.length; i++) {
       if (config.pages[i].suit && config.pages[i].suit.toLowerCase() === n.toLowerCase()) { if (i !== page || vuePc) { page = i; voirPc(false); dessiner(); } return; }
     }
@@ -937,7 +991,7 @@ section { padding-bottom: 16px; margin-bottom: 18px; border-bottom: 1px solid va
   function rafraichir() {
     return appel('GET', '/etat').then(function (x) {
       document.body.classList.remove('horsligne'); pannes = 0;
-      var e = JSON.parse(x), m = $('mesures'); etatPc = e; noterMesures(); eclairer(); if (vuePc) { majPc(); if (++tourSon % 3 === 0) { lireSon(); lireFenetres(); } } suivreAppli(e.devant);
+      var e = JSON.parse(x), m = $('mesures'); if (etatPc.clip && e.clip && e.clip.n !== etatPc.clip.n) { message(e.clip.texte, !e.clip.ok); } etatPc = e; noterMesures(); eclairer(); if (vuePc) { majPc(); if (++tourSon % 3 === 0) { lireSon(); lireFenetres(); } } suivreAppli(e.devant);
       if (app && e.app !== app) { location.reload(); return; }
       app = e.app; numero = e.numero;
       if ((e.maj || 0) !== majPrete) { majPrete = e.maj || 0; dessiner(); }

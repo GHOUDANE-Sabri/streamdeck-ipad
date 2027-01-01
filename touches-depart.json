@@ -755,11 +755,11 @@
    "boutons": [
     {
      "id": "jeu1",
-     "nom": "Garder le clip",
+     "nom": "Dernière minute",
      "icone": "history",
      "couleur": "#f07a6a",
-     "type": "raccourci",
-     "valeur": "win+alt+g"
+     "type": "commande",
+     "valeur": "minute"
     },
     {
      "id": "jeu2",
@@ -876,5 +876,5 @@
    ]
   }
  ],
- "maj": 5
+ "maj": 6
 }

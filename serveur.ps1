@@ -314,7 +314,7 @@ namespace Sdk {
 
         public static byte[] Icone(string id, int cote) {
             Guid g = new Guid("bcc18b79-ba16-442f-80c4-8a59c30c463b"); IShellItemImageFactory f;
-            int hr = SHCreateItemFromParsingName("shell:AppsFolder\\" + id, IntPtr.Zero, ref g, out f); if (hr < 0) Marshal.ThrowExceptionForHR(hr);
+            int hr = SHCreateItemFromParsingName(id.IndexOf(":\\") == 1 ? id : "shell:AppsFolder\\" + id, IntPtr.Zero, ref g, out f); if (hr < 0) Marshal.ThrowExceptionForHR(hr);
             Taille t = new Taille(); t.L = cote; t.H = cote; IntPtr h;
             hr = f.GetImage(t, 4, out h); if (hr < 0) Marshal.ThrowExceptionForHR(hr);
             IntPtr dc = GetDC(IntPtr.Zero);
@@ -428,6 +428,126 @@ function Ouvrir-Jeu([string]$n) {
     if (-not $a) { throw "$($applisJeu[$n]) est introuvable sur ce PC." }
     Ouvrir-App $a.id
 }
+# ---------- Derniere minute de jeu, gardee en video par la Xbox Game Bar de Windows ----------
+$reglagesMinute = @(
+    @('HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR', 'AppCaptureEnabled', 1), @('HKCU:\System\GameConfigStore', 'GameDVR_Enabled', 1),
+    @('HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR', 'HistoricalBufferLengthUnit', 1), @('HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR', 'HistoricalBufferLength', 60),
+    @('HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR', 'HistoricalCaptureEnabled', 1))
+$clip = @{ fin = [DateTime]::MinValue; prochain = [DateTime]::MinValue; depuis = [DateTime]::MinValue; n = 0; ok = $false; texte = '' }
+function Lire-Registre([string]$cle, [string]$nom) { try { return (Get-ItemProperty -LiteralPath $cle -Name $nom -ErrorAction Stop).$nom } catch { return $null } }
+function Dossier-Clips {
+    $v = Lire-Registre 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders' '{EDC0FE71-98D8-4F4A-B920-C8DC133CB165}'
+    if ($v) { return [Environment]::ExpandEnvironmentVariables([string]$v) }
+    return (Join-Path ([Environment]::GetFolderPath('MyVideos')) 'Captures')
+}
+# Windows ne filme en continu que si c'est active : la premiere pression s'en charge. Renvoie vrai si c'etait deja pret.
+function Preparer-Minute {
+    if ((Lire-Registre 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\GameDVR' 'AllowGameDVR') -eq 0) { throw 'Un réglage de ce PC interdit de filmer les jeux.' }
+    $pret = $true
+    foreach ($x in $reglagesMinute) {
+        if ((Lire-Registre $x[0] $x[1]) -eq $x[2]) { continue }
+        $pret = $false
+        if (-not (Test-Path -LiteralPath $x[0])) { [void](New-Item -Path $x[0] -Force) }
+        [void](New-ItemProperty -LiteralPath $x[0] -Name $x[1] -Value $x[2] -PropertyType DWord -Force)
+    }
+    return $pret
+}
+function Garder-Minute {
+    if (-not (Preparer-Minute)) { $script:retour = 'C''est activé : Windows garde maintenant la dernière minute de tes jeux. Relance ton jeu, puis touche ce bouton après un beau moment.'; return }
+    $clip.depuis = [DateTime]::UtcNow; $clip.fin = $clip.depuis.AddSeconds(20); $clip.prochain = $clip.depuis.AddSeconds(1)
+    Raccourci 'win+alt+g'
+    $script:retour = 'Vidéo demandée…'
+}
+# Dit la verite a l'iPad : la video est-elle vraiment arrivee dans le dossier ?
+function Guetter-Clip {
+    $t = [DateTime]::UtcNow
+    if ($clip.fin -eq [DateTime]::MinValue -or $t -lt $clip.prochain) { return }
+    $clip.prochain = $t.AddSeconds(1)
+    $f = @(Get-ChildItem -LiteralPath (Dossier-Clips) -Filter '*.mp4' -ErrorAction SilentlyContinue | Where-Object { $_.CreationTimeUtc -ge $clip.depuis })[0]
+    if ($f) { $clip.ok = $true; $clip.texte = 'Vidéo gardée dans Vidéos > Captures' }
+    elseif ($t -gt $clip.fin) { $clip.ok = $false; $clip.texte = 'Aucune vidéo enregistrée. Le jeu doit être au premier plan, et lancé après la première pression sur ce bouton.' }
+    else { return }
+    $clip.fin = [DateTime]::MinValue; $clip.n++
+}
+
+# ---------- Jeux installes, lus dans les dossiers des lanceurs ----------
+function Dossier-Steam {
+    foreach ($x in @(@('HKCU:\Software\Valve\Steam', 'SteamPath'), @('HKLM:\SOFTWARE\WOW6432Node\Valve\Steam', 'InstallPath'))) {
+        $v = Lire-Registre $x[0] $x[1]; if ($v -and (Test-Path -LiteralPath $v)) { return ([string]$v).Replace('/', '\') }
+    }
+}
+function Dossier-Epic {
+    $v = Lire-Registre 'HKLM:\SOFTWARE\WOW6432Node\Epic Games\EpicGamesLauncher' 'AppDataPath'
+    if (-not $v) { $v = Join-Path $env:ProgramData 'Epic\EpicGamesLauncher\Data' }
+    $v = Join-Path $v 'Manifests'; if (Test-Path -LiteralPath $v) { return $v }
+}
+function Dossiers-Xbox { foreach ($d in [IO.DriveInfo]::GetDrives()) { if ($d.DriveType -eq 'Fixed' -and $d.IsReady) { $x = Join-Path $d.Name 'XboxGames'; if (Test-Path -LiteralPath $x) { $x } } } }
+function Lire-Vdf([string]$texte, [string]$nom) { foreach ($m in [regex]::Matches($texte, "(?im)^\s*`"$nom`"\s+`"((?:[^`"\\]|\\.)*)`"")) { $m.Groups[1].Value -replace '\\(.)', '$1' } }
+function Jeux-Steam([string]$base) {
+    $dossiers = @($base); $vdf = Join-Path $base 'steamapps/libraryfolders.vdf'
+    if (Test-Path -LiteralPath $vdf) { $dossiers += @(Lire-Vdf ([IO.File]::ReadAllText($vdf, $utf8)) 'path') }
+    $vus = @{}
+    foreach ($d in $dossiers) {
+        foreach ($f in @(Get-ChildItem -LiteralPath (Join-Path $d 'steamapps') -Filter 'appmanifest_*.acf' -ErrorAction SilentlyContinue)) {
+            try {
+                $t = [IO.File]::ReadAllText($f.FullName, $utf8)
+                $id = @(Lire-Vdf $t 'appid')[0]; $nom = @(Lire-Vdf $t 'name')[0]; $fait = @(Lire-Vdf $t 'StateFlags')[0]
+                # 4 = installe en entier ; 228980 et les Proton sont des outils de Steam
+                if ($id -notmatch '^\d{1,10}\z' -or -not $nom -or -not ([long]$fait -band 4) -or $id -eq '228980' -or $nom -match '^(Proton |Steam Linux Runtime|Steamworks )' -or $vus[$id]) { continue }
+                $vus[$id] = $true; @{ id = "steam:$id"; nom = $nom; lanceur = 'steam'; lancer = "steam://rungameid/$id"; image = $id }
+            } catch { }
+        }
+    }
+}
+function Jeux-Epic([string]$dossier) {
+    foreach ($f in @(Get-ChildItem -LiteralPath $dossier -Filter '*.item' -ErrorAction SilentlyContinue)) {
+        try {
+            $m = [IO.File]::ReadAllText($f.FullName, $utf8) | ConvertFrom-Json
+            if (-not $m.AppName -or -not $m.DisplayName -or $m.bIsIncompleteInstall -eq $true -or -not (Test-Path -LiteralPath $m.InstallLocation)) { continue }
+            if (($m.AppCategories -and $m.AppCategories -notcontains 'games') -or ($m.MainGameAppName -and $m.MainGameAppName -ne $m.AppName)) { continue }
+            $exe = ''; if ($m.LaunchExecutable) { $exe = [IO.Path]::GetFullPath((Join-Path $m.InstallLocation $m.LaunchExecutable)); if (-not (Test-Path -LiteralPath $exe)) { continue } }
+            $quoi = (@($m.CatalogNamespace, $m.CatalogItemId, $m.AppName) | Where-Object { $_ } | ForEach-Object { [Uri]::EscapeDataString([string]$_) }) -join '%3A'
+            @{ id = "epic:$($m.AppName)"; nom = [string]$m.DisplayName; lanceur = 'epic'; lancer = "com.epicgames.launcher://apps/${quoi}?action=launch&silent=true"; image = $exe }
+        } catch { }
+    }
+}
+function Jeux-Xbox([string[]]$dossiers) {
+    foreach ($d in $dossiers) {
+        foreach ($f in @(Get-ChildItem -LiteralPath $d -Directory -ErrorAction SilentlyContinue)) {
+            try {
+                $x = New-Object Xml.XmlDocument; $x.Load((Join-Path $f.FullName 'Content/MicrosoftGame.config')); $nom = $x.DocumentElement.SelectSingleNode("*[local-name()='Identity']").GetAttribute('Name')
+                $a = @($etat.apps | Where-Object { $nom -and $_.id.StartsWith("${nom}_") })[0]
+                if ($a) { @{ id = "xbox:$nom"; nom = $a.nom; lanceur = 'xbox'; lancer = ''; image = $a.id } }
+            } catch { }
+        }
+    }
+}
+$jeux = @{ quand = [DateTime]::MinValue; liste = @(); steam = ''; epic = ''; xbox = @() }
+function Lire-Jeux {
+    if (([DateTime]::UtcNow - $jeux.quand).TotalSeconds -lt 20) { return }
+    $jeux.steam = Dossier-Steam; $jeux.epic = Dossier-Epic; $jeux.xbox = @(Dossiers-Xbox); $l = @()
+    if ($jeux.steam) { $l += @(Jeux-Steam $jeux.steam) }
+    if ($jeux.epic) { $l += @(Jeux-Epic $jeux.epic) }
+    if ($jeux.xbox.Count) { $l += @(Jeux-Xbox $jeux.xbox) }
+    $jeux.liste = @($l | Sort-Object { $_.nom }); $jeux.quand = [DateTime]::UtcNow
+}
+function Trouver-Jeu([string]$id) { Lire-Jeux; return @($jeux.liste | Where-Object { $_.id -ceq $id })[0] }
+function Lancer-Jeu($j) { if ($j.lanceur -eq 'xbox') { Ouvrir-App $j.image } else { Start-Process $j.lancer } }
+$imagesJeu = @{}
+function Image-Jeu($j) {
+    if ($j.lanceur -ne 'steam') {
+        if (-not $j.image) { return $null }
+        if (-not $imagesJeu.ContainsKey($j.id)) { try { $imagesJeu[$j.id] = [Sdk.Outils]::Icone($j.image, 256) } catch { $imagesJeu[$j.id] = $null } }
+        return $imagesJeu[$j.id]
+    }
+    # Steam range l'affiche dans un dossier par jeu, ou a cote dans ses anciennes versions
+    $c = Join-Path $jeux.steam 'appcache/librarycache'; $f = Join-Path $c "$($j.image)_library_600x900.jpg"
+    if (-not (Test-Path -LiteralPath $f)) {
+        $f = ''; $tous = @(Get-ChildItem -LiteralPath (Join-Path $c $j.image) -Recurse -Filter '*.jpg' -ErrorAction SilentlyContinue)
+        foreach ($n in 'library_600x900.jpg', 'library_capsule.jpg', 'header.jpg', 'library_header.jpg') { $x = @($tous | Where-Object { $_.Name -eq $n })[0]; if ($x) { $f = $x.FullName; break } }
+    }
+    if ($f) { return [IO.File]::ReadAllBytes($f) }
+}
 $commandes = @{
     'deezer'      = {
         $a = Trouver-App 'Deezer*'
@@ -439,6 +559,7 @@ $commandes = @{
     'discord'     = { Ouvrir-Jeu 'discord' }
     'epic'        = { Ouvrir-Jeu 'epic' }
     'xbox'        = { Ouvrir-Jeu 'xbox' }
+    'minute'      = { Garder-Minute }
     'vscode'      = {
         $a = Trouver-App 'Visual Studio Code*'
         if (-not $a) { throw 'VS Code est introuvable sur ce PC.' }
@@ -733,6 +854,20 @@ foreach ($ajout in @(@{ maj = 4; nom = 'Outils' }, @{ maj = 5; nom = 'Jeux' })) 
         Copy-Item $fichier (Join-Path $ici 'touches-avant-maj.json') -Force
         Garder-Touches $t
     } catch { Noter "La page $($ajout.nom) n'a pas pu etre ajoutee : $($_.Exception.Message)"; Adopter $avant }
+}
+
+# Version 6 des touches : « Garder le clip » devient « Derniere minute », qui active aussi l'enregistrement en continu
+if ([int]$script:config.maj -lt 6) {
+    $avant = $script:configTexte
+    try {
+        $c = $avant | ConvertFrom-Json
+        foreach ($p in $c.pages) { foreach ($b in $p.boutons) { if ($b -and $b.type -ceq 'raccourci' -and $b.valeur -ceq 'win+alt+g') { $b.type = 'commande'; $b.valeur = 'minute'; if ($b.nom -ceq 'Garder le clip') { $b.nom = 'Dernière minute' } } } }
+        $c | Add-Member -NotePropertyName maj -NotePropertyValue 6 -Force
+        $t = ConvertTo-Json -InputObject $c -Depth 8
+        Adopter $t
+        Copy-Item $fichier (Join-Path $ici 'touches-avant-maj.json') -Force
+        Garder-Touches $t
+    } catch { Noter "La touche Derniere minute n'a pas pu etre ajoutee : $($_.Exception.Message)"; Adopter $avant }
 }
 
 # ---------- Cle secrete, creee au premier lancement ----------
@@ -1053,7 +1188,7 @@ function Traiter($client, [string]$premiere, [string]$corps) {
         'GET /editer' { Repondre-Fichier $client 'text/html; charset=utf-8' 'page.html'; return }
         'GET /config' { Repondre $client '200 OK' 'application/json' $script:configTexte; return }
         'GET /etat'   {
-            Repondre $client '200 OK' 'application/json' (ConvertTo-Json -Compress -InputObject @{ cpu = $etat.cpu; ram = $etat.ram; gpu = $etat.gpu; disque = $etat.disque; version = $script:version; app = $app; media = $etat.media; numero = $numero; maj = $maj.prete; volume = $etat.volume; muet = $etat.muet; micro = $etat.micro; montee = $etat.montee; descente = $etat.descente; batterie = $etat.batterie; secteur = $etat.secteur; allume = $etat.allume; pc = $env:COMPUTERNAME; devant = (Lire-Devant) }); return
+            Repondre $client '200 OK' 'application/json' (ConvertTo-Json -Compress -InputObject @{ cpu = $etat.cpu; ram = $etat.ram; gpu = $etat.gpu; disque = $etat.disque; version = $script:version; app = $app; media = $etat.media; numero = $numero; maj = $maj.prete; volume = $etat.volume; muet = $etat.muet; micro = $etat.micro; montee = $etat.montee; descente = $etat.descente; batterie = $etat.batterie; secteur = $etat.secteur; allume = $etat.allume; clip = @{ n = $clip.n; ok = $clip.ok; texte = $clip.texte }; pc = $env:COMPUTERNAME; devant = (Lire-Devant) }); return
         }
         'GET /infos'  {
             $sorties = @()
@@ -1115,6 +1250,25 @@ function Traiter($client, [string]$premiere, [string]$corps) {
                 Repondre $client '200 OK' 'text/plain' 'ok'
             } catch { Repondre $client '500 Internal Server Error' 'text/plain' "Volume non changé : $($_.Exception.Message)" }
             return
+        }
+        'GET /jeux' {
+            Lire-Jeux
+            Repondre $client '200 OK' 'application/json' (ConvertTo-Json -Compress -Depth 4 -InputObject @{ presents = @{ steam = [bool]$jeux.steam; epic = [bool]$jeux.epic; xbox = [bool]($jeux.xbox.Count -or (Trouver-App 'Xbox')) }; jeux = @($jeux.liste | ForEach-Object { @{ id = $_.id; nom = $_.nom; lanceur = $_.lanceur } }) }); return
+        }
+        'POST /jeu' {
+            # Seul un jeu de la liste peut etre lance
+            $j = Trouver-Jeu (Lire-Param $params 'id')
+            if (-not $j) { Repondre $client '400 Bad Request' 'text/plain' 'Ce jeu n''est plus installé.'; return }
+            try { Passer-Devant; Lancer-Jeu $j; Repondre $client '200 OK' 'text/plain' 'ok' }
+            catch { Noter "Jeu $($j.nom) : $($_.Exception.Message)"; Repondre $client '500 Internal Server Error' 'text/plain' 'Le jeu n''a pas pu être lancé.' }
+            return
+        }
+        'GET /image-jeu' {
+            $j = Trouver-Jeu (Lire-Param $params 'id'); $o = $null
+            if ($j) { try { $o = Image-Jeu $j } catch { } }
+            if (-not $o) { Repondre $client '404 Not Found' 'text/plain' 'Pas d''image'; return }
+            $t = 'image/jpeg'; if ($o[0] -eq 0x89) { $t = 'image/png' }
+            Envoyer $client '200 OK' $t ([byte[]]$o); return
         }
         'GET /fenetres' {
             # Le titre d'une fenetre peut etre prive : il ne part que s'il faut distinguer deux fenetres de la meme appli
@@ -1311,6 +1465,7 @@ try {
         if ($zone) { [Windows.Forms.Application]::DoEvents() }
         if (([DateTime]::UtcNow - $sonLu).TotalSeconds -gt 1) { $sonLu = [DateTime]::UtcNow; Lire-Son }
         if ($fenetresOk) { try { Guetter-Fenetre } catch { $guet.fin = [DateTime]::MinValue } }
+        try { Guetter-Clip } catch { $clip.fin = [DateTime]::MinValue }
         foreach ($e in @($afaire)) {
             if ([DateTime]::UtcNow -lt $e.quand) { break }
             # Une appli lente a s'ouvrir ne doit pas faire taper le texte dans la mauvaise fenetre
