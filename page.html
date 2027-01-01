@@ -411,7 +411,7 @@ section { padding-bottom: 16px; margin-bottom: 18px; border-bottom: 1px solid va
     h.append(el('button', { className: 'fermer', textContent: 'Fermer', onclick: quitterJeux }));
     if (!jeuxLus) { z.append(el('p', { className: 'vide-liste', textContent: 'Lecture des jeux du PC…' })); return; }
     var l = jeuxLus.jeux.filter(function (j) { return jeux === 'tous' || j.lanceur === jeux; });
-    if (!l.length) { z.append(el('p', { className: 'vide-liste', textContent: jeux !== 'tous' && !jeuxLus.presents[jeux] ? LANCEURS[jeux] + ' n’est pas installé sur ce PC.' : 'Aucun jeu installé trouvé ici.' })); }
+    if (!l.length) { z.append(el('p', { className: 'vide-liste', textContent: jeux !== 'tous' && !jeuxLus.presents[jeux] ? LANCEURS[jeux] + ' n’a pas été trouvé sur ce PC.' : jeux === 'tous' ? 'Aucun jeu installé trouvé sur ce PC.' : LANCEURS[jeux] + ' est bien là, mais aucun jeu installé n’a été trouvé.' })); }
     l.forEach(function (j) {
       var i = el('img', { alt: '', loading: 'lazy' }), c = el('div', { className: 'affiche' }, [el('b', { textContent: j.nom }), i]);
       i.onload = function () { c.classList.add(i.naturalWidth > i.naturalHeight * .9 ? 'petite' : 'pleine'); }; i.onerror = function () { i.remove(); };

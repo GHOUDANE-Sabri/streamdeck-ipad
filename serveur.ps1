@@ -424,9 +424,37 @@ function Ouvrir-App([string]$id) { Start-Process 'explorer.exe' -ArgumentList "`
 function Trouver-App([string]$motif) { @($etat.apps | Where-Object { $_.nom -like $motif })[0] }
 $applisJeu = @{ steam = 'Steam'; discord = 'Discord'; epic = 'Epic Games Launcher'; xbox = 'Xbox' }
 function Ouvrir-Jeu([string]$n) {
+    $a = Trouver-Lanceur $n
+    if ($a) { if ($a -match '^[A-Za-z]:\\') { Start-Process -FilePath $a -WorkingDirectory (Split-Path -Parent $a) } else { Ouvrir-App $a }; return }
+    if ($liensJeu[$n] -and (Test-Path "Registry::HKEY_CLASSES_ROOT\$($liensJeu[$n][0])\shell\open\command")) { Start-Process $liensJeu[$n][1]; return }
+    throw "$($applisJeu[$n]) est introuvable sur ce PC."
+}
+$liensJeu = @{ steam = @('steam', 'steam://open/main'); epic = @('com.epicgames.launcher', 'com.epicgames.launcher://store') }
+$exeJeu = @{ steam = 'steam.exe'; epic = 'EpicGamesLauncher.exe' }
+# Un lanceur n'est pas toujours dans le menu Demarrer sous le nom attendu : on cherche aussi son programme
+function Trouver-Exe([string]$n) {
+    $exe = $exeJeu[$n]; if (-not $exe) { return '' }
+    $l = @()
+    $c = ''; try { $c = [string](Get-Item -LiteralPath "Registry::HKEY_CLASSES_ROOT\$($liensJeu[$n][0])\shell\open\command" -ErrorAction Stop).GetValue('') } catch { }
+    if ($c -match '^"([^"]+)"' -or $c -match '^(.+?\.exe)') { $l += $Matches[1] }
+    $l += @(Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($exe)) -ErrorAction SilentlyContinue | ForEach-Object { $_.Path })
+    if ($n -eq 'steam') { $d = Dossier-Steam; if ($d) { $l += Join-Path $d $exe } }
+    else {
+        $d = @(${env:ProgramFiles(x86)}, $env:ProgramFiles, $env:ProgramW6432 | Where-Object { $_ } | ForEach-Object { Join-Path $_ 'Epic Games' })
+        foreach ($k in 'HKLM:\SOFTWARE\WOW6432Node', 'HKLM:\SOFTWARE', 'HKCU:\SOFTWARE') {
+            $d += @(Get-ItemProperty "$k\Microsoft\Windows\CurrentVersion\Uninstall\*" -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like 'Epic Games*' -and $_.InstallLocation } | ForEach-Object { ([string]$_.InstallLocation).Trim('"') })
+        }
+        foreach ($x in $d) { foreach ($b in 'Win64', 'Win32') { $l += "$($x.TrimEnd('\'))\Launcher\Portal\Binaries\$b\$exe" } }
+    }
+    foreach ($x in $l) { if ($x -and (Split-Path -Leaf $x) -eq $exe -and (Test-Path -LiteralPath $x)) { return [string]$x } }
+    return ''
+}
+# Renvoie le numero de l'appli pour Windows, ou a defaut le chemin du programme
+function Trouver-Lanceur([string]$n) {
     $a = Trouver-App $applisJeu[$n]
-    if (-not $a) { throw "$($applisJeu[$n]) est introuvable sur ce PC." }
-    Ouvrir-App $a.id
+    if (-not $a -and $n -eq 'epic') { $a = Trouver-App '*Epic Games*' }
+    if ($a) { return [string]$a.id }
+    return (Trouver-Exe $n)
 }
 # ---------- Derniere minute de jeu, gardee en video par la Xbox Game Bar de Windows ----------
 $reglagesMinute = @(
@@ -476,10 +504,14 @@ function Dossier-Steam {
         $v = Lire-Registre $x[0] $x[1]; if ($v -and (Test-Path -LiteralPath $v)) { return ([string]$v).Replace('/', '\') }
     }
 }
-function Dossier-Epic {
-    $v = Lire-Registre 'HKLM:\SOFTWARE\WOW6432Node\Epic Games\EpicGamesLauncher' 'AppDataPath'
-    if (-not $v) { $v = Join-Path $env:ProgramData 'Epic\EpicGamesLauncher\Data' }
-    $v = Join-Path $v 'Manifests'; if (Test-Path -LiteralPath $v) { return $v }
+function Dossiers-Epic {
+    $l = @()
+    foreach ($k in 'HKLM:\SOFTWARE\WOW6432Node', 'HKLM:\SOFTWARE', 'HKCU:\SOFTWARE') {
+        $v = Lire-Registre "$k\Epic Games\EpicGamesLauncher" 'AppDataPath'; if ($v) { $l += Join-Path $v 'Manifests' }
+        $v = Lire-Registre "$k\Epic Games\EOS" 'ModSdkMetadataDir'; if ($v) { $l += ([string]$v).Replace('/', '\') }
+    }
+    $l += Join-Path $env:ProgramData 'Epic\EpicGamesLauncher\Data\Manifests'
+    $vus = @{}; foreach ($x in $l) { $x = $x.TrimEnd('\'); if (-not $vus[$x] -and (Test-Path -LiteralPath $x)) { $vus[$x] = $true; $x } }
 }
 function Dossiers-Xbox { foreach ($d in [IO.DriveInfo]::GetDrives()) { if ($d.DriveType -eq 'Fixed' -and $d.IsReady) { $x = Join-Path $d.Name 'XboxGames'; if (Test-Path -LiteralPath $x) { $x } } } }
 function Lire-Vdf([string]$texte, [string]$nom) { foreach ($m in [regex]::Matches($texte, "(?im)^\s*`"$nom`"\s+`"((?:[^`"\\]|\\.)*)`"")) { $m.Groups[1].Value -replace '\\(.)', '$1' } }
@@ -511,6 +543,17 @@ function Jeux-Epic([string]$dossier) {
         } catch { }
     }
 }
+# Liste de secours tenue par Epic, sans le nom exact des jeux : celui du dossier le remplace
+function Jeux-Epic-Secours {
+    try { $d = [IO.File]::ReadAllText((Join-Path $env:ProgramData 'Epic\UnrealEngineLauncher\LauncherInstalled.dat'), $utf8) | ConvertFrom-Json } catch { return }
+    $vus = @{}
+    foreach ($m in @($d.InstallationList)) {
+        if (-not $m.AppName -or -not $m.InstallLocation -or $m.AppName -like 'UE_*' -or $vus[$m.InstallLocation] -or -not (Test-Path -LiteralPath $m.InstallLocation)) { continue }
+        $vus[$m.InstallLocation] = $true
+        $quoi = (@($m.NamespaceId, $m.ItemId, $m.AppName) | Where-Object { $_ } | ForEach-Object { [Uri]::EscapeDataString([string]$_) }) -join '%3A'
+        @{ id = "epic:$($m.AppName)"; nom = (Split-Path -Leaf $m.InstallLocation.TrimEnd('\', '/')); lanceur = 'epic'; lancer = "com.epicgames.launcher://apps/${quoi}?action=launch&silent=true"; image = '' }
+    }
+}
 function Jeux-Xbox([string[]]$dossiers) {
     foreach ($d in $dossiers) {
         foreach ($f in @(Get-ChildItem -LiteralPath $d -Directory -ErrorAction SilentlyContinue)) {
@@ -522,13 +565,16 @@ function Jeux-Xbox([string[]]$dossiers) {
         }
     }
 }
-$jeux = @{ quand = [DateTime]::MinValue; liste = @(); steam = ''; epic = ''; xbox = @() }
+$jeux = @{ quand = [DateTime]::MinValue; liste = @(); steam = ''; xbox = @(); presents = @{} }
 function Lire-Jeux {
     if (([DateTime]::UtcNow - $jeux.quand).TotalSeconds -lt 20) { return }
-    $jeux.steam = Dossier-Steam; $jeux.epic = Dossier-Epic; $jeux.xbox = @(Dossiers-Xbox); $l = @()
+    $jeux.steam = Dossier-Steam; $jeux.xbox = @(Dossiers-Xbox); $l = @()
     if ($jeux.steam) { $l += @(Jeux-Steam $jeux.steam) }
-    if ($jeux.epic) { $l += @(Jeux-Epic $jeux.epic) }
+    $vus = @{}; foreach ($d in @(Dossiers-Epic)) { foreach ($x in @(Jeux-Epic $d)) { if (-not $vus[$x.id]) { $vus[$x.id] = $true; $l += $x } } }
+    if (-not $vus.Count) { $l += @(Jeux-Epic-Secours) }
     if ($jeux.xbox.Count) { $l += @(Jeux-Xbox $jeux.xbox) }
+    $q = @{}; foreach ($n in 'steam', 'epic', 'xbox') { $q[$n] = [bool](@($l | Where-Object { $_.lanceur -eq $n }).Count -or (Trouver-Lanceur $n)) }
+    if ($jeux.steam) { $q.steam = $true }; if ($jeux.xbox.Count) { $q.xbox = $true }; $jeux.presents = $q
     $jeux.liste = @($l | Sort-Object { $_.nom }); $jeux.quand = [DateTime]::UtcNow
 }
 function Trouver-Jeu([string]$id) { Lire-Jeux; return @($jeux.liste | Where-Object { $_.id -ceq $id })[0] }
@@ -1211,6 +1257,12 @@ function Traiter($client, [string]$premiere, [string]$corps) {
                 "Pare-feu : $($etat.parefeu). Son precis : $sonOk (volume $($etat.volume), micro $($etat.micro)). Lancement avec Windows : $(Test-Demarrage), sans fenetre : $cache.",
                 "Reseaux : $(@($etat.ips).Count). Applis : $(@($etat.apps).Count). Deezer installe : $([bool](Trouver-App 'Deezer*')). Derniere relance Deezer : $($etat.relance).",
                 "Musique : $(if ($etat.media) { 'detectee, joue = ' + $etat.media.joue } else { 'aucune' }). Mise a jour : prete = $($maj.prete), erreur = $($maj.erreur)", '--- Journal')
+            # Ou sont les lanceurs : de quoi comprendre a distance pourquoi l'un d'eux n'est pas trouve
+            try {
+                $jeux.quand = [DateTime]::MinValue; Lire-Jeux
+                $z = foreach ($n in 'steam', 'epic', 'xbox') { "${n} : programme [$(Trouver-Lanceur $n)], $(@($jeux.liste | Where-Object { $_.lanceur -eq $n }).Count) jeux" }
+                $l = @($l | Select-Object -SkipLast 1) + @("Lanceurs : $($z -join ' ; '). Dossiers Epic : $(@(Dossiers-Epic) -join ', ')", '--- Journal')
+            } catch { $l += "Lanceurs : $($_.Exception.Message)" }
             if (Test-Path $fichierJournal) { $l += @([IO.File]::ReadAllLines($fichierJournal, $utf8) | Select-Object -Last 60) }
             Repondre $client '200 OK' 'text/plain' (($l -join "`n").Replace($cle, '***')); return
         }
@@ -1253,7 +1305,7 @@ function Traiter($client, [string]$premiere, [string]$corps) {
         }
         'GET /jeux' {
             Lire-Jeux
-            Repondre $client '200 OK' 'application/json' (ConvertTo-Json -Compress -Depth 4 -InputObject @{ presents = @{ steam = [bool]$jeux.steam; epic = [bool]$jeux.epic; xbox = [bool]($jeux.xbox.Count -or (Trouver-App 'Xbox')) }; jeux = @($jeux.liste | ForEach-Object { @{ id = $_.id; nom = $_.nom; lanceur = $_.lanceur } }) }); return
+            Repondre $client '200 OK' 'application/json' (ConvertTo-Json -Compress -Depth 4 -InputObject @{ presents = $jeux.presents; jeux = @($jeux.liste | ForEach-Object { @{ id = $_.id; nom = $_.nom; lanceur = $_.lanceur } }) }); return
         }
         'POST /jeu' {
             # Seul un jeu de la liste peut etre lance
@@ -1384,7 +1436,7 @@ function Traiter($client, [string]$premiere, [string]$corps) {
             $b = @($script:config.pages | ForEach-Object { $_.boutons } | Where-Object { $_ -and $_.id -ceq $id })[0]; $appli = ''
             if ($b -and $b.type -ceq 'app') { $appli = $b.valeur }
             elseif ($b -and $b.valeur -ceq 'deezer') { $appli = (Trouver-App 'Deezer*').id }
-            elseif ($b -and $b.type -ceq 'commande' -and $applisJeu.ContainsKey($b.valeur)) { $appli = (Trouver-App $applisJeu[$b.valeur]).id }
+            elseif ($b -and $b.type -ceq 'commande' -and $applisJeu.ContainsKey($b.valeur)) { $appli = Trouver-Lanceur $b.valeur }
             elseif ($b -and $b.valeur -ceq 'vscode') { $appli = (Trouver-App 'Visual Studio Code*').id }
         }
         if ($appli -and -not $icones.ContainsKey($appli)) { try { $icones[$appli] = [Sdk.Outils]::Icone($appli, 96) } catch { $icones[$appli] = $null } }
